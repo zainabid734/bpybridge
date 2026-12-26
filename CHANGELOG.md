@@ -6,9 +6,42 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
+Project renamed from **Blender Agent Bridge** to **BpyBridge** to avoid name collisions, with
+agent templates, references and community infrastructure added.
+
+### Added
+
+- **Agent templates** (`templates/`) — drop-in `AGENTS.md` rules file for Codex / Claude Code /
+  Cursor plus 6 copy-paste task prompts (product shot, low-poly asset, safe scene edit,
+  material & lighting study, turntable animation, export deliverable).
+- **Agent references** (`references/`) — exact JSON cookbook for all 18 tools, materials &
+  lighting recipes, live-scene safety checklist, and Blender 3.6 → 5.x compatibility notes.
+  Bundled into the Claude skill zip, Claude Code plugin, and Desktop `.mcpb`.
+- **Community files** — `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue/PR templates, GitHub
+  Discussions, and contributor labels.
+- **Polished README** — table of contents, compact Mermaid architecture diagram, collapsible
+  setup details, and updated troubleshooting (stale MCP paths, Blender extension port conflict).
+
+### Changed
+
+- Renamed display name, repo slug, add-on package (`blender_addon/bpybridge/`), MCP server file
+  (`mcp_server/bpybridge_mcp_server.py`), MCP client alias (`bpybridge`), discovery file
+  (`%TEMP%/bpybridge.json`), env vars (`BPYBRIDGE_URL` / `TOKEN` / `DEBUG`) and all Claude bundles.
+- `install_mcp.py` now registers the server under `bpybridge`; `install_addon.py` disables a
+  legacy `blender_agent_bridge` add-on automatically to avoid port 9876 conflicts.
+
+### Compatibility
+
+- The MCP server still reads the legacy `blender-agent-bridge.json` discovery file and
+  `BLENDER_AGENT_BRIDGE_*` env vars as migration fallbacks.
+- Re-run `python scripts/install_mcp.py --client all` and restart your agents to switch to the
+  `bpybridge` MCP alias.
+
 ## [0.1.0] - 2026-12-25
 
-Initial public release.
+Initial public release (originally published as **Blender Agent Bridge**).
 
 ### Added
 

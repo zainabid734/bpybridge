@@ -67,14 +67,14 @@ To verify the connection at any time:
 
 ```bash
 python mcp_server/bpybridge_mcp_server.py --check
-# [OK] Connected to Blender 4.0.2 via bridge 0.1.0
+# [OK] Connected to Blender 4.0.2 via bridge 0.2.0
 #      file: (unsaved) | scene: Scene | objects: 3 | engine: BLENDER_EEVEE
 ```
 
 <details>
 <summary>Manual add-on install, preferences & sidebar</summary>
 
-Build the zip with `python scripts/build_addon.py`, then in Blender go to **Edit → Preferences → Add-ons → Install…** and pick `dist/bpybridge-0.1.0.zip`. Enable **BpyBridge**. Blender 4.2+ may label it a "legacy add-on" — it works fine.
+Build the zip with `python scripts/build_addon.py`, then in Blender go to **Edit → Preferences → Add-ons → Install…** and pick `dist/bpybridge-0.2.0.zip`. Enable **BpyBridge**. Blender 4.2+ may label it a "legacy add-on" — it works fine.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -274,7 +274,7 @@ bpybridge/
 ```bash
 python tests/e2e_test.py                  # 38 checks against real Blender (headless, isolated profile)
 python examples/demo_scene.py             # build the demo scene in your open Blender session
-python scripts/build_addon.py             # rebuild dist/bpybridge-0.1.0.zip
+python scripts/build_addon.py             # rebuild dist/bpybridge-0.2.0.zip
 python scripts/build_claude_bundles.py    # rebuild the Claude .mcpb / skill zip / plugin zip
 ```
 
