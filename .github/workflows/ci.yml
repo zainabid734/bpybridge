@@ -49,9 +49,9 @@ jobs:
           - blender: "4.2.3"
             experimental: false
           - blender: "4.5.0"
-            experimental: true
+            experimental: false
           - blender: "5.0.1"
-            experimental: true
+            experimental: false
     steps:
       - uses: actions/checkout@v7
 

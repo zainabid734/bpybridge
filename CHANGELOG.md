@@ -26,8 +26,8 @@ Initial public release.
   (Claude Desktop, Claude Code, Cursor, Codex, Antigravity; backs up configs before editing).
 - **Demo scene** — `examples/demo_scene.py` builds and renders the picture in the README entirely
   through the bridge.
-- **Tests** — 36-check headless end-to-end suite (`tests/e2e_test.py`) covering the MCP handshake,
+- **Tests** — 38-check headless end-to-end suite (`tests/e2e_test.py`) covering the MCP handshake,
   every tool, Cycles rendering with inline images, export/import round-trips, `run_python` error
-  paths, token rejection and malformed requests.
-- **CI** — GitHub Actions workflow running the end-to-end suite on Ubuntu with Blender 4.0.2 and
-  4.2.3.
+  paths, token rejection, private discovery-file permissions and malformed requests.
+- **CI** — GitHub Actions workflow running the end-to-end suite on Ubuntu with Blender 4.0.2,
+  4.2.3, 4.5.0 and 5.0.1.

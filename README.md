@@ -36,7 +36,7 @@ You keep working in Blender; the agent connects over MCP, sees the scene, builds
 
 | | |
 |---|---|
-| Blender | 3.6 or newer (developed and tested on **4.0.2**; 4.2+ EEVEE Next supported) |
+| Blender | 3.6 or newer (CI-tested on **4.0.2, 4.2.3, 4.5.0 and 5.0.1**) |
 | Python | 3.8+ for the MCP server and scripts (only the standard library is used) |
 | Agent | Any MCP client: Claude Desktop, Claude Code, Codex CLI, Cursor, Antigravity, Windsurf, Cline, Zed, … |
 
@@ -210,7 +210,7 @@ blender-agent-bridge/
 ```
 
 ```bash
-python tests/e2e_test.py                  # 36 checks against real Blender (headless, isolated temp profile)
+python tests/e2e_test.py                  # 38 checks against real Blender (headless, isolated temp profile)
 python examples/demo_scene.py             # build the demo scene in your open Blender session
 python scripts/build_addon.py             # rebuild dist/blender_agent_bridge-0.1.0.zip
 python scripts/build_claude_bundles.py    # rebuild the Claude .mcpb / skill zip / plugin zip

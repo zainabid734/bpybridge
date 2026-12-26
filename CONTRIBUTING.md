@@ -41,7 +41,7 @@ server over stdio and checks the handshake, all 18 tools, a Cycles render, image
 glb/obj/fbx/stl export + import, `.blend` save, `run_python` error paths, token rejection and
 malformed HTTP requests. A full run takes well under a minute.
 
-CI runs the same suite on Ubuntu with Blender 4.0.2 and 4.2.3 (see
+CI runs the same suite on Ubuntu with Blender 4.0.2, 4.2.3, 4.5.0 and 5.0.1 (see
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 ## Adding a new MCP tool
