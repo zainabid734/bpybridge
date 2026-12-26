@@ -32,7 +32,8 @@ from .prefs import get_prefs
 HANDLERS = {}
 MAX_STDOUT_CHARS = 60000
 MATERIAL_TYPES = {
-    "MESH", "CURVE", "SURFACE", "FONT", "META", "CURVES", "POINTCLOUD", "VOLUME", "GPENCIL",
+    "MESH", "CURVE", "SURFACE", "FONT", "META", "CURVES", "POINTCLOUD", "VOLUME",
+    "GPENCIL", "GREASEPENCIL",  # "GREASEPENCIL" replaced "GPENCIL" in Blender 4.3
 }
 
 
@@ -859,18 +860,35 @@ def op_add_light(
 # ---------------------------------------------------------------------------
 
 def _resolve_engine(name):
+    """Resolve an engine alias by letting Blender validate each candidate.
+
+    Blender renamed EEVEE's identifier across releases (BLENDER_EEVEE ->
+    BLENDER_EEVEE_NEXT -> BLENDER_EEVEE), and engines such as Cycles are
+    registered dynamically so they do not appear in the static RNA enum_items.
+    Trying the assignment against the live scene is reliable on all versions;
+    the original engine is restored before returning the chosen identifier.
+    """
     key = str(name).upper().strip()
-    if key == "EEVEE":
-        return "BLENDER_EEVEE_NEXT" if bpy.app.version >= (4, 2, 0) else "BLENDER_EEVEE"
-    if key in ("EEVEE_NEXT", "BLENDER_EEVEE_NEXT"):
-        return "BLENDER_EEVEE_NEXT"
-    if key in ("WORKBENCH", "BLENDER_WORKBENCH"):
-        return "BLENDER_WORKBENCH"
-    if key == "CYCLES":
-        return "CYCLES"
-    if key in ("BLENDER_EEVEE",):
-        return "BLENDER_EEVEE"
-    raise OpError(f"Unknown render engine '{name}'. Use 'CYCLES', 'EEVEE' or 'WORKBENCH'.")
+    aliases = {
+        "CYCLES": ("CYCLES",),
+        "EEVEE": ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"),
+        "EEVEE_NEXT": ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"),
+        "BLENDER_EEVEE_NEXT": ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"),
+        "BLENDER_EEVEE": ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"),
+        "WORKBENCH": ("BLENDER_WORKBENCH",),
+        "BLENDER_WORKBENCH": ("BLENDER_WORKBENCH",),
+    }
+    candidates = aliases.get(key, (key,))
+    render = _scene().render
+    original = render.engine
+    for candidate in candidates:
+        try:
+            render.engine = candidate
+        except TypeError:
+            continue
+        render.engine = original
+        return candidate
+    raise OpError(f"Unknown render engine '{name}' for this Blender version. Use 'CYCLES', 'EEVEE' or 'WORKBENCH'.")
 
 
 def _set_world(scene, color=None, strength=None):

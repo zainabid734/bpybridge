@@ -216,6 +216,9 @@ def _zip_dir(src_dir, zip_path, arc_root):
 
 def build_mcpb(mod, pack=True):
     out_dir = CLAUDE / "mcpb"
+    # `mcpb pack` archives the whole folder, so strip any bytecode caches first.
+    for cache in out_dir.rglob("__pycache__"):
+        shutil.rmtree(cache, ignore_errors=True)
     _copy(SERVER_SRC, out_dir / "server" / "blender_mcp_server.py")
     make_icon(out_dir / "icon.png")
     manifest = mcpb_manifest(mod)

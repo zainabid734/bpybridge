@@ -24,10 +24,27 @@ claude plugin install blender@blender-agent-bridge
 
 Then start Claude Code in any folder and type `/mcp` — `blender` should show as connected.
 
-**Platform note:** `.mcp.json` launches the server with `py -3` (the Windows Python launcher).
-On macOS/Linux change `"command": "py"` to `"command": "python3"` and drop the `"-3"` arg, i.e.
-`"args": ["${CLAUDE_PLUGIN_ROOT}/server/blender_mcp_server.py"]`. (`scripts/install_mcp.py` at the
-repo root does this automatically for every agent it configures.)
+**Platform note:** Windows' `py -3` launcher and macOS/Linux's `python3` are mutually exclusive, so
+the committed `.mcp.json` targets Windows out of the box. On macOS/Linux, run the bundled helper
+once to adapt it (no manual JSON editing needed):
+
+```bash
+python3 scripts/setup_mcp.py            # macOS / Linux
+# (Windows users can verify with: py -3 scripts/setup_mcp.py --check)
+```
+
+It writes:
+```json
+{
+  "mcpServers": {
+    "blender": {
+      "command": "python3",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/blender_mcp_server.py"]
+    }
+  }
+}
+```
+(On Windows the command is `"py"` with args `["-3", "${CLAUDE_PLUGIN_ROOT}/server/blender_mcp_server.py"]`.)
 
 ## Use
 

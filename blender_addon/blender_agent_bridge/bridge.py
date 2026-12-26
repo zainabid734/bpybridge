@@ -307,6 +307,10 @@ def _write_discovery():
     try:
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(data, fh)
+        if os.name != "nt":
+            # The file contains the session token that grants control of Blender.
+            # Restrict it to the current user on POSIX (Windows uses per-user ACLs).
+            os.chmod(tmp, 0o600)
         os.replace(tmp, path)
     except OSError as exc:
         _state.last_error = f"Could not write discovery file: {exc}"

@@ -29,14 +29,29 @@ jobs:
           python scripts/build_addon.py
           python scripts/build_claude_bundles.py --no-pack
 
+      - name: Verify plugin MCP config helper
+        run: |
+          python claude/plugin/blender/scripts/setup_mcp.py --check --platform win32
+          python claude/plugin/blender/scripts/setup_mcp.py --print --platform darwin
+          python claude/plugin/blender/scripts/setup_mcp.py --print --platform linux
+
   e2e:
     name: E2E tests (Blender ${{ matrix.blender }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
-        blender: ["4.0.2", "4.2.3"]
+        include:
+          - blender: "4.0.2"
+            experimental: false
+          - blender: "4.2.3"
+            experimental: false
+          - blender: "4.5.0"
+            experimental: true
+          - blender: "5.0.1"
+            experimental: true
     steps:
       - uses: actions/checkout@v7
 

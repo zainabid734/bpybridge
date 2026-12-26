@@ -357,6 +357,19 @@ def main(argv=None):
 
     check("set_render_settings", t_render_settings)
 
+    def t_engine_aliases():
+        code = (
+            "from blender_agent_bridge import ops\n"
+            "result = {k: ops._resolve_engine(k) for k in ('EEVEE', 'CYCLES', 'WORKBENCH')}\n"
+        )
+        data = jdata(tool("run_python", {"code": code}))
+        assert data["result"]["CYCLES"] == "CYCLES", data
+        assert "EEVEE" in data["result"]["EEVEE"], data
+        assert "WORKBENCH" in data["result"]["WORKBENCH"], data
+        return str(data["result"])
+
+    check("engine aliases resolve against the installed Blender", t_engine_aliases)
+
     def t_render():
         out_file = work / "render.png"
         data = jdata(tool("render_image", {"filepath": str(out_file), "include_image": True}))
@@ -516,6 +529,15 @@ def main(argv=None):
         return "health ok, token required"
 
     check("GET /health", t_health)
+
+    def t_discovery_private():
+        if os.name == "nt":
+            return "skipped on Windows (ACLs)"
+        mode = DISCOVERY.stat().st_mode & 0o777
+        assert mode & 0o077 == 0, f"discovery file is group/world accessible: {oct(mode)}"
+        return f"mode {oct(mode)}"
+
+    check("discovery file with session token is private", t_discovery_private)
 
     def t_auth_required():
         status, data = _http("POST", base + "/rpc", {"method": "ping", "params": {}})
