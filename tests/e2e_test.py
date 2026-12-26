@@ -30,7 +30,7 @@ import build_addon  # noqa: E402
 import install_addon  # noqa: E402
 import install_mcp  # noqa: E402
 
-DISCOVERY = Path(tempfile.gettempdir()) / "blender-agent-bridge.json"
+DISCOVERY = Path(tempfile.gettempdir()) / "bpybridge.json"
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -135,7 +135,7 @@ def main(argv=None):
 
     blender = install_addon.find_blender(args.blender)
     zip_path = build_addon.build()
-    work = Path(tempfile.mkdtemp(prefix="bamber-e2e-"))
+    work = Path(tempfile.mkdtemp(prefix="bpybridge-e2e-"))
     stop_file = work / "stop"
     print(f"Blender : {blender}\nZip     : {zip_path}\nWork dir: {work}\n")
 
@@ -169,9 +169,9 @@ def main(argv=None):
     base = f"http://127.0.0.1:{port}"
     print(f"Bridge  : {base} (token {'set' if discovery.get('token') else 'unset'})\n")
 
-    mcp_env = {k: v for k, v in os.environ.items() if not k.startswith("BLENDER_AGENT_BRIDGE")}
+    mcp_env = {k: v for k, v in os.environ.items() if not k.startswith("BPYBRIDGE")}
     py_cmd, py_extra = install_mcp.pick_python()
-    mcp = McpClient([py_cmd, *py_extra, str(ROOT / "mcp_server" / "blender_mcp_server.py")], env=mcp_env)
+    mcp = McpClient([py_cmd, *py_extra, str(ROOT / "mcp_server" / "bpybridge_mcp_server.py")], env=mcp_env)
 
     results = []
 
@@ -197,7 +197,7 @@ def main(argv=None):
         resp = mcp.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "e2e", "version": "1.0"}})
         res = resp["result"]
         assert res["protocolVersion"] == "2025-06-18", res
-        assert res["serverInfo"]["name"] == "blender-agent-bridge", res
+        assert res["serverInfo"]["name"] == "bpybridge", res
         assert "tools" in res["capabilities"], res
         mcp.notify("notifications/initialized")
         return res["serverInfo"]["version"]
@@ -359,7 +359,7 @@ def main(argv=None):
 
     def t_engine_aliases():
         code = (
-            "from blender_agent_bridge import ops\n"
+            "from bpybridge import ops\n"
             "result = {k: ops._resolve_engine(k) for k in ('EEVEE', 'CYCLES', 'WORKBENCH')}\n"
         )
         data = jdata(tool("run_python", {"code": code}))
@@ -457,7 +457,7 @@ def main(argv=None):
     def t_export_relative():
         data = jdata(tool("export_scene", {"filepath": "e2e_relative_export.glb"}))
         p = Path(data["filepath"])
-        assert p.is_absolute() and p.exists() and p.parent.name == "blender-agent-bridge", data
+        assert p.is_absolute() and p.exists() and p.parent.name == "bpybridge", data
         assert p.suffix == ".glb", data
         p.unlink(missing_ok=True)
         return "relative path resolved into output folder"

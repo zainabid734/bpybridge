@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Blender Agent Bridge are documented here.
+All notable changes to BpyBridge are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [Semantic Versioning](https://semver.org/).
 
@@ -12,10 +12,10 @@ Initial public release.
 
 ### Added
 
-- **Blender add-on** (`blender_addon/blender_agent_bridge`) — localhost-only HTTP JSON-RPC bridge
+- **Blender add-on** (`blender_addon/bpybridge`) — localhost-only HTTP JSON-RPC bridge
   on port 9876 (next free port if busy), main-thread job queue via a persistent `bpy.app.timers`
   callback, per-session access token, temp-folder discovery file, auto-start and N-panel status UI.
-- **MCP server** (`mcp_server/blender_mcp_server.py`) — single-file, standard-library-only stdio
+- **MCP server** (`mcp_server/bpybridge_mcp_server.py`) — single-file, standard-library-only stdio
   server exposing 18 tools: `get_scene_info`, `run_python`, `create_primitive`, `modify_object`,
   `delete_objects`, `create_material`, `assign_material`, `add_modifier`, `create_camera`,
   `add_light`, `set_render_settings`, `render_image`, `get_viewport_screenshot`, `export_scene`,

@@ -20,10 +20,10 @@ def main():
 
     res = bpy.ops.preferences.addon_install(filepath=zip_path, overwrite=True)
     print("HARNESS install:", sorted(res), flush=True)
-    res = bpy.ops.preferences.addon_enable(module="blender_agent_bridge")
+    res = bpy.ops.preferences.addon_enable(module="bpybridge")
     print("HARNESS enable:", sorted(res), flush=True)
 
-    import blender_agent_bridge.bridge as bridge
+    import bpybridge.bridge as bridge
 
     port = bridge.start_server(require_token=True)
     print(f"HARNESS_READY port={port}", flush=True)

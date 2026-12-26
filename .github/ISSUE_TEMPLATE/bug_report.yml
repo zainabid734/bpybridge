@@ -1,0 +1,84 @@
+name: Bug report
+description: Something isn't working as expected
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this! The details below help us reproduce it quickly.
+        For security vulnerabilities, please use **Security → Report a vulnerability** instead.
+
+  - type: input
+    id: blender-version
+    attributes:
+      label: Blender version
+      description: First line of `blender --version`
+      placeholder: "4.2.3"
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "Windows 11 / Ubuntu 24.04 / macOS 15"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: client
+    attributes:
+      label: AI client
+      multiple: true
+      options:
+        - Claude Desktop
+        - Claude Code
+        - Codex CLI
+        - Cursor
+        - Antigravity
+        - Other MCP client
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the expected behaviour and what actually happened.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include the prompt or tool call that triggered it, if relevant.
+      placeholder: |
+        1. Open Blender with the add-on enabled
+        2. Ask the agent to ...
+        3. See error ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: check
+    attributes:
+      label: Output of `python mcp_server/bpybridge_mcp_server.py --check`
+      render: text
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error text / traceback / MCP logs
+      description: Paste the full error message or relevant log lines.
+      render: text
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      options:
+        - label: I searched existing issues and didn't find a duplicate
+          required: true
+        - label: This is not a security vulnerability (those are reported privately)
+          required: true

@@ -1,15 +1,15 @@
 {
-  "name": "blender-agent-bridge",
-  "description": "Claude Code plugin for Blender Agent Bridge: drive a live Blender session from Claude Code (18 MCP tools + a Blender skill).",
+  "name": "bpybridge",
+  "description": "Claude Code plugin for BpyBridge: drive a live Blender session from Claude Code (18 MCP tools + a Blender skill).",
   "owner": {
     "name": "Zain"
   },
   "plugins": [
     {
-      "name": "blender",
-      "source": "./blender",
+      "name": "bpybridge",
+      "source": "./bpybridge",
       "version": "0.1.0",
-      "description": "Drive a live Blender session from Claude Code: model, material, light, render and export 3D scenes through Blender Agent Bridge.",
+      "description": "Drive a live Blender session from Claude Code: model, material, light, render and export 3D scenes through BpyBridge.",
       "keywords": [
         "blender",
         "3d",

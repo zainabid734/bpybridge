@@ -1,9 +1,9 @@
 {
   "mcpServers": {
-    "blender": {
+    "bpybridge": {
       "command": "python",
       "args": [
-        "C:/path/to/blender-agent-bridge/mcp_server/blender_mcp_server.py"
+        "C:/path/to/bpybridge/mcp_server/bpybridge_mcp_server.py"
       ]
     }
   }

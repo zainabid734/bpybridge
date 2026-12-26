@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Build the Claude-native packages for Blender Agent Bridge.
+"""Build the Claude-native packages for BpyBridge.
 
 Outputs (in dist/):
-  blender-agent-bridge.mcpb          Claude Desktop extension (one-click install)
-  blender-skill.zip                  Agent Skill for Claude Desktop "Upload skill"
-  blender-claude-code-plugin.zip     Claude Code plugin marketplace bundle
+  bpybridge.mcpb          Claude Desktop extension (one-click install)
+  bpybridge-skill.zip                  Agent Skill for Claude Desktop "Upload skill"
+  bpybridge-claude-code-plugin.zip     Claude Code plugin marketplace bundle
 
 Sources live in claude/:
   claude/mcpb/       generated Desktop extension folder (manifest, icon, server)
   claude/skill/      SKILL.md + scripts (also copied into the plugin)
-  claude/plugin/     Claude Code plugin marketplace (.claude-plugin/ + blender/)
+  claude/plugin/     Claude Code plugin marketplace (.claude-plugin/ + bpybridge/)
 
 Usage:
   python scripts/build_claude_bundles.py            # build everything
@@ -28,26 +28,26 @@ import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SERVER_SRC = ROOT / "mcp_server" / "blender_mcp_server.py"
+SERVER_SRC = ROOT / "mcp_server" / "bpybridge_mcp_server.py"
 CLAUDE = ROOT / "claude"
 DIST = ROOT / "dist"
 
 DESCRIPTION = (
     "Control a live Blender session: model, material, light, render and export 3D scenes. "
-    "Requires Blender to be open with the Blender Agent Bridge add-on enabled."
+    "Requires Blender to be open with the BpyBridge add-on enabled."
 )
 LONG_DESCRIPTION = (
-    "Connects Claude to your running Blender window through the Blender Agent Bridge add-on. "
+    "Connects Claude to your running Blender window through the BpyBridge add-on. "
     "Inspect the scene, create and modify meshes, assign PBR materials, add modifiers, set up "
     "cameras and lights, render previews that Claude can see, take viewport screenshots, "
     "run custom bpy scripts, and export .blend / .glb / .gltf / .fbx / .obj / .stl files. "
     "Everything happens live in the Blender you have open; nothing is uploaded anywhere."
 )
-KEYWORDS = ["blender", "3d", "modeling", "rendering", "materials", "mcp"]
+KEYWORDS = ["blender", "bpybridge", "3d", "modeling", "rendering", "materials", "mcp"]
 
 
 def load_server():
-    spec = importlib.util.spec_from_file_location("blender_mcp_server", SERVER_SRC)
+    spec = importlib.util.spec_from_file_location("bpybridge_mcp_server", SERVER_SRC)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -145,8 +145,8 @@ def _first_sentence(text):
 def mcpb_manifest(mod):
     return {
         "manifest_version": "0.3",
-        "name": "blender-agent-bridge",
-        "display_name": "Blender Agent Bridge",
+        "name": "bpybridge",
+        "display_name": "BpyBridge",
         "version": mod.SERVER_VERSION,
         "description": DESCRIPTION,
         "long_description": LONG_DESCRIPTION,
@@ -155,13 +155,13 @@ def mcpb_manifest(mod):
         "icon": "icon.png",
         "server": {
             "type": "python",
-            "entry_point": "server/blender_mcp_server.py",
+            "entry_point": "server/bpybridge_mcp_server.py",
             "mcp_config": {
                 "command": "python",
-                "args": ["${__dirname}/server/blender_mcp_server.py"],
+                "args": ["${__dirname}/server/bpybridge_mcp_server.py"],
                 "env": {
-                    "BLENDER_AGENT_BRIDGE_URL": "${user_config.bridge_url}",
-                    "BLENDER_AGENT_BRIDGE_TOKEN": "${user_config.bridge_token}",
+                    "BPYBRIDGE_URL": "${user_config.bridge_url}",
+                    "BPYBRIDGE_TOKEN": "${user_config.bridge_token}",
                 },
             },
         },
@@ -219,14 +219,14 @@ def build_mcpb(mod, pack=True):
     # `mcpb pack` archives the whole folder, so strip any bytecode caches first.
     for cache in out_dir.rglob("__pycache__"):
         shutil.rmtree(cache, ignore_errors=True)
-    _copy(SERVER_SRC, out_dir / "server" / "blender_mcp_server.py")
+    _copy(SERVER_SRC, out_dir / "server" / "bpybridge_mcp_server.py")
     make_icon(out_dir / "icon.png")
     manifest = mcpb_manifest(mod)
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"[mcpb] wrote {out_dir.relative_to(ROOT)} (manifest, icon.png, server/)")
     if not pack:
         return None
-    bundle = DIST / "blender-agent-bridge.mcpb"
+    bundle = DIST / "bpybridge.mcpb"
     res = _npx(["validate", str(out_dir / "manifest.json")])
     if res is None:
         print("[mcpb] npx not found - skipping validate/pack (the folder is still installable via 'Install Unpacked Extension')")
@@ -244,33 +244,33 @@ def build_mcpb(mod, pack=True):
 
 def sync_plugin_and_skill(mod):
     """Copy the single sources (MCP engine, SKILL.md, CLI) into the plugin and skill trees."""
-    skill_src = CLAUDE / "skill" / "blender"
-    plugin_skill = CLAUDE / "plugin" / "blender" / "skills" / "blender"
+    skill_src = CLAUDE / "skill" / "bpybridge"
+    plugin_skill = CLAUDE / "plugin" / "bpybridge" / "skills" / "bpybridge"
     for base in (skill_src, plugin_skill):
-        _copy(SERVER_SRC, base / "scripts" / "blender_mcp_server.py")
-        _copy(CLAUDE / "skill" / "blender" / "scripts" / "blender_bridge.py", base / "scripts" / "blender_bridge.py")
-        _copy(CLAUDE / "skill" / "blender" / "SKILL.md", base / "SKILL.md")
-    _copy(SERVER_SRC, CLAUDE / "plugin" / "blender" / "server" / "blender_mcp_server.py")
-    make_icon(CLAUDE / "plugin" / "blender" / ".claude-plugin" / "icon.png", size=512)
+        _copy(SERVER_SRC, base / "scripts" / "bpybridge_mcp_server.py")
+        _copy(CLAUDE / "skill" / "bpybridge" / "scripts" / "bpybridge_cli.py", base / "scripts" / "bpybridge_cli.py")
+        _copy(CLAUDE / "skill" / "bpybridge" / "SKILL.md", base / "SKILL.md")
+    _copy(SERVER_SRC, CLAUDE / "plugin" / "bpybridge" / "server" / "bpybridge_mcp_server.py")
+    make_icon(CLAUDE / "plugin" / "bpybridge" / ".claude-plugin" / "icon.png", size=512)
 
     # Keep versions in sync with the server.
     version = mod.SERVER_VERSION
-    pj = CLAUDE / "plugin" / "blender" / ".claude-plugin" / "plugin.json"
+    pj = CLAUDE / "plugin" / "bpybridge" / ".claude-plugin" / "plugin.json"
     data = json.loads(pj.read_text(encoding="utf-8"))
     data["version"] = version
     pj.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     mj = CLAUDE / "plugin" / ".claude-plugin" / "marketplace.json"
     data = json.loads(mj.read_text(encoding="utf-8"))
     for entry in data.get("plugins", []):
-        if entry.get("name") == "blender":
+        if entry.get("name") == "bpybridge":
             entry["version"] = version
     mj.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def build_zips():
     DIST.mkdir(parents=True, exist_ok=True)
-    skill_zip = _zip_dir(CLAUDE / "skill" / "blender", DIST / "blender-skill.zip", "blender")
-    plugin_zip = _zip_dir(CLAUDE / "plugin", DIST / "blender-claude-code-plugin.zip", "blender-plugin")
+    skill_zip = _zip_dir(CLAUDE / "skill" / "bpybridge", DIST / "bpybridge-skill.zip", "bpybridge")
+    plugin_zip = _zip_dir(CLAUDE / "plugin", DIST / "bpybridge-claude-code-plugin.zip", "bpybridge-plugin")
     for z in (skill_zip, plugin_zip):
         print(f"[zip]  {z.relative_to(ROOT)} ({z.stat().st_size // 1024} KB)")
     return skill_zip, plugin_zip

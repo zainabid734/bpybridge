@@ -1,0 +1,21 @@
+{
+  "name": "bpybridge",
+  "version": "0.1.0",
+  "description": "Drive a live Blender session from Claude Code: model, material, light, render and export 3D scenes through BpyBridge.",
+  "author": {
+    "name": "Zain"
+  },
+  "keywords": [
+    "blender",
+    "3d",
+    "modeling",
+    "rendering",
+    "mcp"
+  ],
+  "license": "MIT",
+  "network": {
+    "hosts": [
+      "127.0.0.1"
+    ]
+  }
+}

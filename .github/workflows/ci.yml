@@ -25,7 +25,7 @@ jobs:
 
       - name: MCP server CLI smoke test
         run: |
-          python mcp_server/blender_mcp_server.py --version
+          python mcp_server/bpybridge_mcp_server.py --version
           python scripts/build_addon.py
           python scripts/build_claude_bundles.py --no-pack
 

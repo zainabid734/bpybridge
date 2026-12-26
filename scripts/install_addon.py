@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install (or update) the Blender Agent Bridge add-on into Blender.
+"""Install (or update) the BpyBridge add-on into Blender.
 
 Builds the add-on zip, then launches Blender in background mode to install it,
 enable it and save the user preferences.  Run this with any Python 3.8+ - it
@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_addon  # noqa: E402
 
-MODULE_NAME = "blender_agent_bridge"
+MODULE_NAME = "bpybridge"
 
 
 def _candidates():
@@ -97,17 +97,19 @@ def find_blender(explicit=None):
 def install(blender, zip_path, enable=True, timeout=300):
     """Run Blender headless to install the add-on.  Returns (ok, combined_output)."""
     env = dict(os.environ)
-    env["BAMBER_ZIP"] = str(zip_path)
-    env["BAMBER_MODULE"] = MODULE_NAME
+    env["BPYBRIDGE_ZIP"] = str(zip_path)
+    env["BPYBRIDGE_MODULE"] = MODULE_NAME
     steps = [
         "import bpy, os",
-        "zip_path = os.environ['BAMBER_ZIP']",
-        "print('BAMBER_INSTALL', sorted(bpy.ops.preferences.addon_install(filepath=zip_path, overwrite=True)))",
+        "zip_path = os.environ['BPYBRIDGE_ZIP']",
+        "print('BPYBRIDGE_INSTALL', sorted(bpy.ops.preferences.addon_install(filepath=zip_path, overwrite=True)))",
     ]
     if enable:
         steps += [
-            "print('BAMBER_ENABLE', sorted(bpy.ops.preferences.addon_enable(module=os.environ['BAMBER_MODULE'])))",
-            "print('BAMBER_SAVEPREF', sorted(bpy.ops.wm.save_userpref()))",
+            # Avoid port 9876 conflicts when upgrading from the old Blender Agent Bridge add-on.
+            "print('BPYBRIDGE_DISABLE_LEGACY', sorted(bpy.ops.preferences.addon_disable(module='blender_agent_bridge')) if 'blender_agent_bridge' in bpy.context.preferences.addons else 'none')",
+            "print('BPYBRIDGE_ENABLE', sorted(bpy.ops.preferences.addon_enable(module=os.environ['BPYBRIDGE_MODULE'])))",
+            "print('BPYBRIDGE_SAVEPREF', sorted(bpy.ops.wm.save_userpref()))",
         ]
     expr = "; ".join(steps)
     proc = subprocess.run(
@@ -115,9 +117,9 @@ def install(blender, zip_path, enable=True, timeout=300):
         env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
     )
     output = (proc.stdout or "") + "\n" + (proc.stderr or "")
-    ok = "BAMBER_INSTALL" in output and "RuntimeError" not in output and "Error:" not in output.split("BAMBER_INSTALL")[-1][:400]
+    ok = "BPYBRIDGE_INSTALL" in output and "RuntimeError" not in output and "Error:" not in output.split("BPYBRIDGE_INSTALL")[-1][:400]
     if enable:
-        ok = ok and "BAMBER_ENABLE" in output and "BAMBER_SAVEPREF" in output
+        ok = ok and "BPYBRIDGE_ENABLE" in output and "BPYBRIDGE_SAVEPREF" in output
     return ok, output
 
 
@@ -140,7 +142,7 @@ def main(argv=None):
         zip_path = zips[-1]
     print(f"Add-on  : {zip_path}")
     ok, output = install(blender, zip_path, enable=not args.no_enable)
-    interesting = [ln for ln in output.splitlines() if ln.startswith("BAMBER_") or "Error" in ln or "Traceback" in ln or "WARNING" in ln]
+    interesting = [ln for ln in output.splitlines() if ln.startswith("BPYBRIDGE_") or "Error" in ln or "Traceback" in ln or "WARNING" in ln]
     for line in interesting[-12:]:
         print("  " + line)
     if not ok:
@@ -148,7 +150,7 @@ def main(argv=None):
         return 1
     print("\nInstalled" + ("" if args.no_enable else " and enabled") + ".")
     if not args.no_enable:
-        print("Open Blender -> 3D Viewport -> press N -> 'Blender Agent' tab: the bridge starts automatically.")
+        print("Open Blender -> 3D Viewport -> press N -> 'BpyBridge' tab: the bridge starts automatically.")
     print("Next: python scripts/install_mcp.py")
     return 0
 

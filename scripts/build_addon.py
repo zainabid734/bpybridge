@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zip blender_addon/blender_agent_bridge into dist/blender_agent_bridge-<version>.zip.
+"""Zip blender_addon/bpybridge into dist/bpybridge-<version>.zip.
 
 The resulting zip is what Blender's "Install from Disk" (or scripts/install_addon.py)
 expects. Pure standard library.
@@ -13,8 +13,8 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "blender_addon" / "blender_agent_bridge"
-MODULE_NAME = "blender_agent_bridge"
+SRC = ROOT / "blender_addon" / "bpybridge"
+MODULE_NAME = "bpybridge"
 
 
 def read_version():

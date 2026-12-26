@@ -1,72 +1,79 @@
-# Blender Agent Bridge
+# BpyBridge
 
-[![CI](https://github.com/zainabid734/blender-agent-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/zainabid734/blender-agent-bridge/actions/workflows/ci.yml)
+[![CI](https://github.com/zainabid734/bpybridge/actions/workflows/ci.yml/badge.svg)](https://github.com/zainabid734/bpybridge/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Blender 3.6+](https://img.shields.io/badge/Blender-3.6%2B%20%7C%204.x-orange.svg)](https://www.blender.org/)
+[![Blender 3.6+](https://img.shields.io/badge/Blender-3.6%2B%20%7C%204.x%20%7C%205.0-orange.svg)](https://www.blender.org/)
 
-Let **Claude, Codex, Cursor, Antigravity** — or any MCP-capable AI agent — build models, materials and whole scenes inside a **live Blender session**.
+Let **Claude, Codex, Cursor, Antigravity** — or any MCP-capable AI agent — build models, materials, and whole scenes inside a **live Blender session**.
 
-You keep working in Blender; the agent connects over MCP, sees the scene, builds geometry, renders previews and checks its own work visually.
+You keep working in Blender; the agent connects over MCP, inspects the scene, builds geometry, renders previews, and checks its own work visually. Everything stays on your machine.
 
 ![Demo scene rendered through the bridge](dist/demo_render.png)
 
-*The scene above was built and rendered entirely through the bridge by [`examples/demo_scene.py`](examples/demo_scene.py) — no manual clicks.*
+*Built and rendered entirely through the bridge by [`examples/demo_scene.py`](examples/demo_scene.py) — no manual clicks.*
 
 ---
 
-## How it works
+## Contents
 
-```
-┌──────────────────────────┐   MCP (stdio, JSON-RPC)   ┌────────────────────────────┐   HTTP POST /rpc     ┌────────────────────────────────┐
-│  Claude Desktop / Codex  │◄─────────────────────────►│  blender_mcp_server.py     │◄────────────────────►│  Blender add-on                │
-│  Cursor / Antigravity …  │   tools/list, tools/call  │  (zero dependencies)       │  localhost + token   │  ┌──────────────────────────┐  │
-└──────────────────────────┘                           └────────────────────────────┘                      │  │ HTTP thread → job queue  │  │
-                                                                                                            │  │ main thread (timer) pump │  │
-                                                                                                            │  └────────────┬─────────────┘  │
-                                                                                                            │        bpy.ops / bpy.data      │
-                                                                                                            └────────────────────────────────┘
-```
-
-* **Add-on (`blender_addon/blender_agent_bridge`)** — runs a tiny HTTP JSON-RPC server on `127.0.0.1` (default port `9876`, next free port if busy). Socket threads never touch `bpy`: every request is queued and executed on Blender's **main thread** by a persistent `bpy.app.timers` callback, so it is safe while you keep using the UI.
-* **MCP server (`mcp_server/blender_mcp_server.py`)** — a single file, **pure Python standard library** (no `pip install`). Any agent that speaks MCP over stdio can launch it.
-* **Discovery** — while running, the add-on writes `%TEMP%/blender-agent-bridge.json` (port + random per-session token + pid). The MCP server reads it automatically, so you never configure ports or tokens.
-* **Security** — binds `127.0.0.1` only, every request needs the session token, and arbitrary Python can be switched off in the add-on preferences.
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [How it works](#how-it-works)
+- [Connect your agent](#connect-your-agent)
+- [Claude-native packages](#claude-native-packages)
+- [Tools](#tools)
+- [Bridge protocol](#bridge-protocol)
+- [Security](#security)
+- [Troubleshooting](#troubleshooting)
+- [Development](#development)
+- [Contributing](#contributing)
+- [License](#license)
+- [Roadmap](#roadmap)
 
 ## Requirements
 
-| | |
+| Component | Requirement |
 |---|---|
-| Blender | 3.6 or newer (CI-tested on **4.0.2, 4.2.3, 4.5.0 and 5.0.1**) |
-| Python | 3.8+ for the MCP server and scripts (only the standard library is used) |
+| Blender | 3.6 or newer — CI-tested on **4.0.2, 4.2.3, 4.5.0, 5.0.1** |
+| Python | 3.8+ for the MCP server and scripts (standard library only — no `pip install`) |
 | Agent | Any MCP client: Claude Desktop, Claude Code, Codex CLI, Cursor, Antigravity, Windsurf, Cline, Zed, … |
 
 ## Quick start
 
-Run from the repo root (close Blender first if it is open):
+1. **Install and enable the Blender add-on** (close Blender first if it's open):
+
+   ```bash
+   python scripts/install_addon.py
+   ```
+
+   It auto-detects `blender.exe` and enables the add-on for you.
+
+2. **Register the MCP server** in the AI agents found on this machine:
+
+   ```bash
+   python scripts/install_mcp.py
+   ```
+
+   Every config file is backed up before it is modified.
+
+3. **Open Blender** → 3D Viewport → press **N** → **BpyBridge** tab. The bridge auto-starts and shows a green *Bridge running* status.
+
+4. **Restart your agent** and ask it to build something:
+
+   > *"Use the bpybridge tools to model a low-poly coffee mug on a wooden table, light it with warm light, render it, and show me the result."*
+
+To verify the connection at any time:
 
 ```bash
-python scripts/install_addon.py   # 1. installs + enables the add-on in your Blender (auto-detects blender.exe)
-python scripts/install_mcp.py     # 2. registers the MCP server in the AI agents found on this machine
-```
-
-3. Open Blender → 3D Viewport → press **N** → **Blender Agent** tab. The bridge starts automatically (green "Bridge running").
-4. Restart your agent and ask something like:
-
-> *"Use the blender tools to model a low-poly coffee mug on a wooden table, light it with warm light, render it, and show me the result."*
-
-To check the connection at any time:
-
-```bash
-python mcp_server/blender_mcp_server.py --check
+python mcp_server/bpybridge_mcp_server.py --check
 # [OK] Connected to Blender 4.0.2 via bridge 0.1.0
 #      file: (unsaved) | scene: Scene | objects: 3 | engine: BLENDER_EEVEE
 ```
 
-### Manual add-on install
+<details>
+<summary>Manual add-on install, preferences & sidebar</summary>
 
-If you prefer the Blender UI: build the zip with `python scripts/build_addon.py`, then **Edit → Preferences → Add-ons → Install… →** pick `dist/blender_agent_bridge-0.1.0.zip` → enable **Blender Agent Bridge**. (Blender 4.2+ may call it a "legacy add-on" — it works fine.)
-
-### Add-on preferences & sidebar
+Build the zip with `python scripts/build_addon.py`, then in Blender go to **Edit → Preferences → Add-ons → Install…** and pick `dist/bpybridge-0.1.0.zip`. Enable **BpyBridge**. Blender 4.2+ may label it a "legacy add-on" — it works fine.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -76,166 +83,208 @@ If you prefer the Blender UI: build the zip with `python scripts/build_addon.py`
 | Allow `run_python` tool | on | Turn off to restrict agents to the high-level tools |
 | Output folder | system temp | Where relative render / export / save paths are written |
 
-The **Blender Agent** sidebar tab shows status, port, request counter, last tool, last error, and Start/Stop buttons.
+The **BpyBridge** sidebar tab shows status, port, request counter, last tool, last error, and Start/Stop buttons.
 
-## Claude-native install (extension · plugin · skill)
+</details>
 
-Instead of hand-editing MCP config, you can add the bridge to Claude from a single file. All three are built from the same sources by `python scripts/build_claude_bundles.py` (outputs in `dist/`):
+## How it works
 
-| Format | File / folder | Where it works | How to install |
-|---|---|---|---|
-| **Desktop extension (MCPB)** | `dist/blender-agent-bridge.mcpb` (unpacked source: `claude/mcpb/`) | Claude Desktop — every chat | Claude Desktop app menu (☰) → **Extensions → Install Extension…** → pick the `.mcpb` → confirm **Install Extension?** · or **Extensions → Install Unpacked Extension…** → choose the `claude/mcpb` folder |
-| **Claude Code plugin** | `claude/plugin/` (or `dist/blender-claude-code-plugin.zip`) | Claude Code, including the **Code** tab in Desktop | `claude plugin marketplace add "<repo>/claude/plugin"` then `claude plugin install blender@blender-agent-bridge` |
-| **Skill zip** | `dist/blender-skill.zip` | Claude Desktop (and Claude Code skills) | Claude Desktop → **Settings → Capabilities → Skills → Upload skill** → pick the zip → confirm **Upload** |
+```mermaid
+flowchart LR
+    A["AI agent<br/>Claude · Codex · Cursor"] <-->|"MCP over stdio"| B["bpybridge_mcp_server.py<br/>stdlib-only"]
+    B <-->|"HTTP POST /rpc<br/>localhost + token"| C["Blender add-on<br/>HTTP thread → job queue"]
+    C -->|"main-thread timer"| D["bpy / bpy.data<br/>live Blender session"]
+```
 
-### What each one gives you
+- **Add-on (`blender_addon/bpybridge/`)** — runs a tiny HTTP JSON-RPC server on `127.0.0.1` (default port `9876`, next free port if busy). Socket threads never touch `bpy`: every request is queued and executed on Blender's **main thread** by a persistent `bpy.app.timers` callback, so it stays safe while you use the UI.
+- **MCP server (`mcp_server/bpybridge_mcp_server.py`)** — a single file, **pure Python standard library**, zero dependencies. Any agent that speaks MCP over stdio can launch it.
+- **Discovery** — while running, the add-on writes `%TEMP%/bpybridge.json` (port, random per-session token, pid, Blender version). The MCP server reads it on every call, so you never configure ports or tokens.
+- **Security** — binds `127.0.0.1` only, requires the session token on every request, and lets you disable arbitrary `run_python` in the add-on preferences.
 
-* **Extension (`.mcpb`)** — the 18 MCP tools as a native Claude Desktop extension. The manifest uses `server.type: "python"` so Claude Desktop runs it on its own managed Python runtime (nothing to install, no config file to edit); the bundled server auto-discovers the bridge port + token. Two optional settings (**Bridge URL**, **Bridge token**) are shown at install time — leave both empty for auto-discovery. `mcpb validate` passes and the packed bundle was unpacked and driven against live Blender (handshake, 18 tools, create/inspect/delete).
-* **Plugin** — one install gives you both the MCP server (`.mcp.json`) and the **blender** skill (`skills/blender/SKILL.md` + CLI fallback). `claude plugin validate` passes. After install it appears in `claude mcp list` as `plugin:blender:blender`. On macOS/Linux edit `claude/plugin/blender/.mcp.json` to `"command": "python3"` with args `["${CLAUDE_PLUGIN_ROOT}/server/blender_mcp_server.py"]`.
-* **Skill zip** — the "upload a zip with SKILL.md" format. A skill cannot register an MCP server, so this one bundles `scripts/blender_bridge.py`, a stdlib CLI over the same engine: Claude runs `python scripts/blender_bridge.py call create_primitive '{…}'` against the live bridge. It works wherever Claude can run Python on this machine and reach `127.0.0.1` (Claude Code, Desktop on the host). When the `blender` MCP tools are also present, the skill tells Claude to prefer them.
+## Connect your agent
 
-### Which one should I use?
+`scripts/install_mcp.py` detects installed agents and updates their configs (with timestamped backups, leaving other MCP servers untouched):
 
-* **Claude Desktop only** → the **`.mcpb` extension** is the most reliable: tools show up as native tools and rendered images come back inline.
-* **Claude Code** → the **plugin** (tools + skill in one install, survives across projects).
-* **You just want a zip to upload** → the **skill zip**; pair it with the extension or plugin for the best experience.
+```bash
+python scripts/install_mcp.py                     # detected clients only
+python scripts/install_mcp.py --client all        # every known client
+python scripts/install_mcp.py --client cursor --client codex
+python scripts/install_mcp.py --dry-run           # preview changes
+```
 
-### Rebuilding
+Restart the agent afterward so it reloads its MCP configuration.
+
+<details>
+<summary>Manual MCP configuration</summary>
+
+Use `"command": "python"` (or `py -3` on Windows) with the absolute path to `mcp_server/bpybridge_mcp_server.py`. Ready-made snippets live in [`configs/`](configs/).
+
+| Agent | Config file | Example |
+|---|---|---|
+| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json` · Store/MSIX builds: `%LOCALAPPDATA%\Claude-Data\claude_*\claude_desktop_config.json` | [`claude_desktop_config.json`](configs/claude_desktop_config.json) |
+| Cursor | `~/.cursor/mcp.json` or `.cursor/mcp.json` | [`cursor_mcp.json`](configs/cursor_mcp.json) |
+| Antigravity | `~/.gemini/antigravity/mcp_config.json` | [`antigravity_mcp_config.json`](configs/antigravity_mcp_config.json) |
+| Codex CLI | `~/.codex/config.toml` | [`codex_config.toml`](configs/codex_config.toml) |
+| Claude Code | Plugin (recommended) or `claude mcp add --scope user bpybridge -- python ".../bpybridge_mcp_server.py"` | [`claude_code.md`](configs/claude_code.md) |
+
+Environment overrides for the MCP server (rarely needed): `BPYBRIDGE_URL`, `BPYBRIDGE_TOKEN`, `BPYBRIDGE_DEBUG=1`.
+
+</details>
+
+## Claude-native packages
+
+Prefer a single installable package instead of editing MCP config? All three are built from the same sources by `python scripts/build_claude_bundles.py` into [`dist/`](dist/):
+
+| Format | File | Best for |
+|---|---|---|
+| **Desktop extension (`.mcpb`)** | [`bpybridge.mcpb`](dist/bpybridge.mcpb) | Claude Desktop — 18 native tools on every chat |
+| **Claude Code plugin** | [`bpybridge-claude-code-plugin.zip`](dist/bpybridge-claude-code-plugin.zip) · [`claude/plugin/`](claude/plugin/) | Claude Code (including the Code tab in Desktop) |
+| **Skill zip** | [`bpybridge-skill.zip`](dist/bpybridge-skill.zip) | Uploading a skill zip to Claude Desktop / Claude Code |
+
+- **Claude Desktop only** → the `.mcpb` extension: **☰ → Extensions → Install Extension…**, pick the file, confirm. Leave *Bridge URL* and *Bridge token* empty for auto-discovery. Rendered images come back inline. (You can also install the unpacked `claude/mcpb/` folder via **Install Unpacked Extension…**.)
+- **Claude Code** → the plugin, which gives you both the MCP server and the **bpybridge** skill in one install:
+
+  ```bash
+  claude plugin marketplace add "/absolute/path/to/bpybridge/claude/plugin"
+  claude plugin install bpybridge@bpybridge
+  py -3 claude/plugin/bpybridge/scripts/setup_mcp.py   # Windows (macOS/Linux: python3)
+  ```
+
+  `setup_mcp.py` writes the platform-correct `.mcp.json` (`py -3` on Windows, `python3` on macOS/Linux); use `--check` or `--print` to inspect it.
+
+- **Skill zip only** → **Settings → Capabilities → Skills → Upload skill**. A skill can't register an MCP server, so it bundles `bpybridge_cli.py`, a stdlib CLI over the same bridge for agents that can run local Python. When MCP tools are also available, the skill tells Claude to prefer them.
+
+<details>
+<summary>Rebuilding the Claude packages</summary>
 
 ```bash
 python scripts/build_claude_bundles.py            # manifest + icon + .mcpb (via npx @anthropic-ai/mcpb) + both zips
-python scripts/build_claude_bundles.py --no-pack  # skip npx validate/pack; folder still installable unpacked
+python scripts/build_claude_bundles.py --no-pack  # skip npx validate/pack; folder stays installable unpacked
 ```
 
-Sources: `claude/skill/blender/SKILL.md` (shared by the skill zip and the plugin), `claude/skill/blender/scripts/blender_bridge.py`, `claude/plugin/`; generated: `claude/mcpb/` (`manifest.json`, `icon.png`, `server/`).
+Sources: `claude/skill/bpybridge/` (shared skill + CLI), `claude/plugin/` (marketplace + `.mcp.json`), generated `claude/mcpb/` (`manifest.json`, `icon.png`, `server/`).
 
-## Connecting agents manually
+</details>
 
-`scripts/install_mcp.py` does this for you (backing up every config file it touches). If you prefer to edit by hand, use `"command": "python"` (or the `py` launcher on Windows) with the absolute path to `mcp_server/blender_mcp_server.py`:
+## Tools
 
-| Agent | Config file | Format |
-|---|---|---|
-| Claude Desktop | classic: `%APPDATA%\Claude\claude_desktop_config.json` · Store/MSIX builds: `%LOCALAPPDATA%\Claude-Data\claude_*\claude_desktop_config.json` (auto-detected by `install_mcp.py`) | `mcpServers` JSON — see [`configs/claude_desktop_config.json`](configs/claude_desktop_config.json) |
-| Cursor | `~/.cursor/mcp.json` or `.cursor/mcp.json` | `mcpServers` JSON — see [`configs/cursor_mcp.json`](configs/cursor_mcp.json) |
-| Antigravity | `~/.gemini/antigravity/mcp_config.json` | `mcpServers` JSON — see [`configs/antigravity_mcp_config.json`](configs/antigravity_mcp_config.json) |
-| Codex CLI | `~/.codex/config.toml` | `[mcp_servers.blender]` — see [`configs/codex_config.toml`](configs/codex_config.toml) |
-| Claude Code | — | Plugin (recommended): see [Claude-native install](#claude-native-install-extension--plugin--skill) · or `claude mcp add --scope user blender -- python "…/blender_mcp_server.py"` |
-
-Installer options: `python scripts/install_mcp.py --client all`, `--client cursor --client codex`, `--name blender`, `--dry-run`.
-
-Environment overrides for the MCP server (rarely needed): `BLENDER_AGENT_BRIDGE_URL`, `BLENDER_AGENT_BRIDGE_TOKEN`, `BLENDER_MCP_DEBUG=1`.
-
-## Tools exposed to the agent
+18 tools are exposed to the agent:
 
 | Tool | What it does |
 |---|---|
-| `get_scene_info` | Objects (type, transform, dimensions, materials, modifiers), selection, collections, materials, world, render settings. `detail="full"` adds mesh stats and light/camera data |
-| `run_python` | Run arbitrary Python on Blender's main thread (`bpy`, `bmesh`, `mathutils`). `print()` is captured; assign to `result` to return data |
+| `get_scene_info` | Objects (type, transform, dimensions, materials, modifiers), selection, collections, world, render settings; `detail="full"` adds mesh stats and light/camera data |
+| `run_python` | Run arbitrary Python on Blender's main thread (`bpy`, `bmesh`, `mathutils`); captures `print()` and `result` |
 | `create_primitive` | Cube, UV sphere, ico sphere, cylinder, cone, plane, torus, monkey — with transform, shape params, material, collection, smooth shading |
-| `modify_object` | Location / rotation (degrees) / scale / rename / visibility / smooth shading |
+| `modify_object` | Location, rotation (degrees), scale, rename, visibility, smooth shading |
 | `delete_objects` | Delete by name, optionally with children |
 | `create_material` | Principled BSDF: base colour, metallic, roughness, emission, alpha, transmission, IOR, coat, sheen, specular |
 | `assign_material` | Assign an existing material to an object |
-| `add_modifier` | Any modifier (SUBSURF, BEVEL, ARRAY, SOLIDIFY, MIRROR, BOOLEAN, …) with property values; returns the resulting properties |
-| `create_camera` | Camera aimed via `look_at` or `rotation`, focal length, becomes scene camera |
+| `add_modifier` | Any modifier (SUBSURF, BEVEL, ARRAY, SOLIDIFY, MIRROR, BOOLEAN, …) with property values |
+| `create_camera` | Camera aimed via `look_at` or `rotation`, focal length; becomes the scene camera |
 | `add_light` | POINT / SUN / SPOT / AREA with energy, colour, size, cone angle, `look_at` |
-| `set_render_settings` | Engine (CYCLES / EEVEE / WORKBENCH), resolution, samples, film transparency, frames, camera, world colour/strength, output format |
-| `render_image` | Render a still; returns path, size and timing; `include_image=true` returns the picture to the model |
-| `get_viewport_screenshot` | PNG of the 3D Viewport exactly as the user sees it (GUI mode); downscales to `max_size` |
+| `set_render_settings` | Engine (CYCLES / EEVEE / WORKBENCH), resolution, samples, film transparency, frames, camera, world, output format |
+| `render_image` | Render a still; `include_image=true` returns the picture to the model |
+| `get_viewport_screenshot` | PNG of the 3D Viewport as the user sees it (GUI mode); downscales to `max_size` |
 | `export_scene` | glb, gltf, fbx, obj, stl — whole scene or selection |
 | `import_scene` | glb, gltf, fbx, obj, stl |
 | `save_blend` | Save As or save in place |
 | `select_objects` | Select objects and set the active object |
 | `ping` | Connection check: versions, open file, active scene |
 
-**Conventions** — units are metres; rotations are degrees; colours are hex strings (`"#ff8800"`, sRGB → linear) or linear `[r, g, b]` floats; relative file paths go to the output folder, absolute paths are used as-is. Errors come back as `isError: true` with an explanation and (for unexpected failures) the Blender-side traceback, plus "did you mean" hints for misspelled object/material names.
+**Conventions:** units are metres, rotations are degrees, colours are hex strings (`"#ff8800"`, sRGB → linear) or linear `[r, g, b]` floats, and relative paths go to the output folder (absolute paths are used as-is). Errors return `isError: true` with an explanation, a Blender-side traceback for unexpected failures, and "did you mean" hints for misspelled names.
 
-## The bridge protocol (for custom clients)
+## Bridge protocol
 
-Everything the MCP server does is a plain JSON POST, so any script can drive Blender:
+Everything the MCP server does is a plain JSON POST, so any script can drive Blender directly:
 
 ```bash
-# port + token live in the discovery file
+# Read port + token from %TEMP%/bpybridge.json
 curl -s http://127.0.0.1:9876/health
 curl -s -X POST http://127.0.0.1:9876/rpc \
   -H "Content-Type: application/json" -H "X-Bridge-Token: <token>" \
   -d '{"method":"create_primitive","params":{"type":"torus","name":"Ring","material":"#ffc24a"}}'
 ```
 
-* `POST /rpc` — body `{"method": str, "params": {…}, "timeout": seconds}` → `{"ok": true, "result": …}` or `{"ok": false, "error": {type, message, traceback?}}`.
-* `GET /health` — liveness, version, whether a token is required.
-* Status codes: `401` bad/missing token, `400` malformed request, `504` main-thread timeout (the request is cancelled), `503` bridge stopping.
-* HTTP/1.0-style one request per connection; `127.0.0.1` only.
-* Default timeouts: 120 s per call (3600 s max); `render_image` defaults to 600 s in the MCP layer.
+- `POST /rpc` — `{"method": str, "params": {…}, "timeout": seconds}` → `{"ok": true, "result": …}` or `{"ok": false, "error": {type, message, traceback?}}`.
+- `GET /health` — liveness, version, whether a token is required.
+- Status codes: `401` bad/missing token · `400` malformed request · `504` main-thread timeout (request cancelled) · `503` bridge stopping.
+- One HTTP/1.0-style request per connection, `127.0.0.1` only. Default timeout 120 s per call (3600 s max); `render_image` defaults to 600 s in the MCP layer.
 
-## Security notes
+## Security
 
-* The bridge listens on **localhost only** and every call needs the per-session token written to the temp discovery file.
-* `run_python` is **arbitrary code execution inside Blender** — which is also a full Python interpreter on your machine. Treat any agent you connect like a local user. Disable it in the preferences if you only want the high-level tools.
-* Only install agents' MCP configs you trust; the token is readable by any process running as your user (that is the point of the discovery file).
-* Don't expose the bridge port through tunnels/reverse proxies. For remote use you would add TLS + authentication in front — out of scope for this version.
+- The bridge listens on **localhost only**, and every call needs the per-session token in the temp discovery file (mode `0600` on POSIX).
+- `run_python` is **arbitrary code execution inside Blender**, which is also a full Python interpreter on your machine. Treat any connected agent like a local user; disable the tool in preferences if you only want high-level operations.
+- Only install MCP configs from agents you trust — any process running as your user can read the discovery file.
+- Do not expose the port through tunnels or reverse proxies. Remote use would need TLS plus authentication in front, which is out of scope for this version.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| `Cannot reach Blender…` | Is Blender open with the add-on enabled? Check the **Blender Agent** tab (Start Bridge). Run `python mcp_server/blender_mcp_server.py --check`. |
-| `rejected the access token` | The bridge was restarted (new token). The MCP server re-reads the discovery file on every call, so this usually means the agent was pointed at an old URL via env vars — unset `BLENDER_AGENT_BRIDGE_URL`/`TOKEN`, or restart the bridge. |
-| Tool times out on a long render | Pass a bigger `timeout` (seconds) to the tool, or lower resolution/samples. |
-| `Viewport screenshots need Blender's GUI…` | You are in background mode (or no 3D Viewport is open). Use `render_image` instead. |
+| `Cannot reach Blender…` | Is Blender open with the add-on enabled? Check the **BpyBridge** tab (Start Bridge), then run `python mcp_server/bpybridge_mcp_server.py --check`. |
+| Agent says Blender tools aren't available, or points to an old path | Running agents cache MCP config. Re-run `python scripts/install_mcp.py --client all`, then **fully quit and relaunch** the agent. |
+| Claude Desktop `bpybridge` calls hang for ~4 minutes | Claude may have auto-installed Blender Lab's official "Blender" extension, which shares both the name and port `9876` with a different protocol. Disable that extension in **Settings → Extensions** and restart Claude Desktop. |
+| `rejected the access token` | Blender restarted, so the token changed. The MCP server re-reads the discovery file on every call, so this usually means stale `BPYBRIDGE_URL` / `TOKEN` env vars — unset them or restart the bridge. |
+| Tool times out on a long render | Pass a higher `timeout` (seconds), or lower resolution/samples. |
+| `Viewport screenshots need Blender's GUI…` | Background mode or no 3D Viewport open. Use `render_image` instead. |
 | EEVEE render fails headless | EEVEE needs a GPU/OpenGL context. Use `engine="CYCLES"` (CPU works headless) in background mode. |
-| Blender 4.2+ shows "legacy add-on" warning | Harmless — the add-on still installs and runs. |
+| Blender 4.2+ shows "legacy add-on" warning | Harmless — the add-on installs and runs normally. |
 | Updated the add-on but old behaviour persists | Restart Blender after re-running `install_addon.py`. |
-| `install_addon.py` couldn't find Blender | `python scripts/install_addon.py --blender "D:/Softwares/Blender/blender.exe"` or set `BLENDER_EXE`. |
+| `install_addon.py` couldn't find Blender | Pass `--blender "D:/Softwares/Blender/blender.exe"` or set `BLENDER_EXE`. |
 
 ## Development
 
-```
-blender-agent-bridge/
-├─ blender_addon/blender_agent_bridge/   # the Blender add-on (legacy layout, 3.6 – 4.x)
+```text
+bpybridge/
+├─ blender_addon/bpybridge/   # add-on (Blender 3.6 – 5.x)
 │  ├─ __init__.py   bl_info, register/unregister, autostart timer
 │  ├─ bridge.py     HTTP server thread, job queue, main-thread pump, discovery file
-│  ├─ ops.py        RPC handlers (the actual scene operations)
+│  ├─ ops.py        RPC handlers (the scene operations)
 │  ├─ prefs.py      AddonPreferences
 │  └─ ui.py         N-panel + Start/Stop operators
-├─ mcp_server/blender_mcp_server.py      # zero-dependency MCP stdio server + tool schemas
-├─ claude/           Claude-native packages: skill/ (SKILL.md + CLI), plugin/ (Claude Code marketplace), mcpb/ (generated Desktop extension)
-├─ scripts/          build_addon.py · install_addon.py · install_mcp.py · build_claude_bundles.py
-├─ configs/          ready-made snippets for each agent
+├─ mcp_server/bpybridge_mcp_server.py      # zero-dependency MCP stdio server + tool schemas
+├─ claude/                               # skill/, plugin/, generated mcpb/
+├─ scripts/                              # build_addon · install_addon · install_mcp · build_claude_bundles
+├─ configs/                              # ready-made MCP config snippets
 ├─ examples/demo_scene.py                # builds + renders the demo picture above
-├─ tests/            blender_harness.py (runs inside Blender) + e2e_test.py
-├─ .github/workflows/ci.yml              # CI: e2e suite on Ubuntu with Blender 4.0.2 + 4.2.3
+├─ tests/                                # blender_harness.py + e2e_test.py
+├─ .github/workflows/ci.yml              # e2e suite on Blender 4.0.2 / 4.2.3 / 4.5.0 / 5.0.1
 ├─ CONTRIBUTING.md · CHANGELOG.md
-└─ dist/             built add-on zip, Claude bundles (.mcpb / skill zip / plugin zip) + demo outputs
+└─ dist/                                 # built add-on zip, Claude bundles + demo outputs
 ```
 
 ```bash
-python tests/e2e_test.py                  # 38 checks against real Blender (headless, isolated temp profile)
+python tests/e2e_test.py                  # 38 checks against real Blender (headless, isolated profile)
 python examples/demo_scene.py             # build the demo scene in your open Blender session
-python scripts/build_addon.py             # rebuild dist/blender_agent_bridge-0.1.0.zip
+python scripts/build_addon.py             # rebuild dist/bpybridge-0.1.0.zip
 python scripts/build_claude_bundles.py    # rebuild the Claude .mcpb / skill zip / plugin zip
 ```
 
-The end-to-end test launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 18 tools, Cycles render, image blocks, glb/obj/fbx/stl export + import round-trip, `.blend` save, `run_python` error paths, token rejection and malformed requests.
+The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 18 tools, Cycles render, image blocks, glb/obj/fbx/stl export + import round-trip, `.blend` save, `run_python` error paths, token rejection, and malformed requests.
 
-**Adding a tool** takes three edits: a `@handler("name")` function in `ops.py`, a schema entry in `TOOLS` in `blender_mcp_server.py`, and a test step in `tests/e2e_test.py`.
-
-## Roadmap ideas
-
-* Undo grouping per agent request + a `get_undo_history` tool
-* Animation helpers (keyframes, interpolation, timeline playback)
-* Geometry Nodes / material node graph builders
-* Asset library browsing and Poly Haven / BlenderKit import
-* Multiple Blender instances with named routing
-* Optional remote mode (TLS + auth) for headless render farms
+**Adding a tool** takes three edits: a `@handler("name")` function in `ops.py`, a schema entry in `TOOLS` in `bpybridge_mcp_server.py`, and a test step in `tests/e2e_test.py`.
 
 ## Contributing
 
-Contributions are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md) for how to run the tests, add a
-new tool, and rebuild the bundles. The end-to-end suite runs in CI on Ubuntu with Blender 4.0.2 and
-4.2.3 (`.github/workflows/ci.yml`).
+Contributions are welcome — bug reports, fixes, new MCP tools, and docs improvements all help!
+
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — setup, tests, adding tools, and rebuilding bundles
+- [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) — community standards
+- [`SECURITY.md`](SECURITY.md) — supported versions and private vulnerability reporting
+- [Issues](https://github.com/zainabid734/bpybridge/issues) — use the bug report / feature request templates, or look for `good first issue` labels
+- [Discussions](https://github.com/zainabid734/bpybridge/discussions) — questions, ideas, and showing what you built
+
+CI runs the e2e suite on Ubuntu with Blender 4.0.2, 4.2.3, 4.5.0, and 5.0.1.
 
 ## License
 
 [MIT](LICENSE) © Zain Abid
 
+## Roadmap
+
+- Undo grouping per agent request + a `get_undo_history` tool
+- Animation helpers (keyframes, interpolation, timeline playback)
+- Geometry Nodes / material node graph builders
+- Asset library browsing and Poly Haven / BlenderKit import
+- Named routing for multiple Blender instances
+- Optional remote mode (TLS + auth) for headless render farms

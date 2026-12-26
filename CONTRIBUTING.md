@@ -1,4 +1,4 @@
-# Contributing to Blender Agent Bridge
+# Contributing to BpyBridge
 
 Thanks for wanting to help! Bug reports, fixes, new tools and documentation improvements are all
 welcome. This guide covers the few things you need to know.
@@ -7,8 +7,8 @@ welcome. This guide covers the few things you need to know.
 
 - **Standard library only.** The MCP server, the add-on and every script must run on a plain
   Python 3.8+ install with no `pip install` step. Keep it that way.
-- **The add-on supports Blender 3.6 → 4.x** (tested on 4.0.2 and 4.2 LTS). Guard version-specific
-  `bpy` APIs with `bpy.app.version` checks instead of assuming the newest Blender.
+- **The add-on supports Blender 3.6 → 5.x** (CI-tested on 4.0.2, 4.2.3, 4.5.0 and 5.0.1). Guard
+  version-specific `bpy` APIs with `bpy.app.version` checks instead of assuming the newest Blender.
 - **Everything on Blender's main thread.** Socket threads in `bridge.py` must never touch `bpy`;
   scene operations belong in `@handler` functions in `ops.py`.
 - **Keep the security model intact.** The bridge binds `127.0.0.1` only, requires the per-session
@@ -17,8 +17,8 @@ welcome. This guide covers the few things you need to know.
 ## Getting set up
 
 ```bash
-git clone https://github.com/zainabid734/blender-agent-bridge.git
-cd blender-agent-bridge
+git clone https://github.com/zainabid734/bpybridge.git
+cd bpybridge
 
 python scripts/install_addon.py   # builds + installs the add-on into your local Blender
 python scripts/install_mcp.py     # registers the MCP server in the agents found on your machine
@@ -48,9 +48,9 @@ CI runs the same suite on Ubuntu with Blender 4.0.2, 4.2.3, 4.5.0 and 5.0.1 (see
 
 It takes three edits (plus a rebuild):
 
-1. **`blender_addon/blender_agent_bridge/ops.py`** — add a `@handler("your_tool")` function.
+1. **`blender_addon/bpybridge/ops.py`** — add a `@handler("your_tool")` function.
    Raise `OpError("...")` for user-facing errors; return a JSON-serialisable dict.
-2. **`mcp_server/blender_mcp_server.py`** — add the tool's schema entry to `TOOLS`
+2. **`mcp_server/bpybridge_mcp_server.py`** — add the tool's schema entry to `TOOLS`
    (`name`, `description`, `inputSchema`). Descriptions are what the agent reads, so make them
    concrete and mention defaults.
 3. **`tests/e2e_test.py`** — add a `check("your tool ...", t_your_tool)` step.
@@ -66,8 +66,8 @@ It takes three edits (plus a rebuild):
 ## Project layout
 
 ```
-blender_addon/blender_agent_bridge/   Blender add-on: bridge.py (HTTP + queue), ops.py (handlers), prefs.py, ui.py
-mcp_server/blender_mcp_server.py      zero-dependency MCP stdio server + tool schemas
+blender_addon/bpybridge/   Blender add-on: bridge.py (HTTP + queue), ops.py (handlers), prefs.py, ui.py
+mcp_server/bpybridge_mcp_server.py      zero-dependency MCP stdio server + tool schemas
 claude/                               Claude-native packages (skill, plugin, mcpb)
 scripts/                              build / install helpers
 examples/demo_scene.py                builds + renders the demo picture in README
@@ -96,11 +96,13 @@ Please include:
 
 - Blender version (`blender --version`) and OS
 - which agent/client you used (Claude Desktop, Claude Code, Cursor, Codex, …)
-- the output of `python mcp_server/blender_mcp_server.py --check`
+- the output of `python mcp_server/bpybridge_mcp_server.py --check`
 - the tool call (or `run_python` snippet) and the full error text / traceback
 
 ## Security
 
 `run_python` executes arbitrary code inside Blender. If you find a security issue (token bypass,
 request handling bug, unsafe default), please **do not** open a public issue — report it privately
-via GitHub's **Security → Report a vulnerability** on the repository.
+via GitHub's **Security → Report a vulnerability** on the repository. See [`SECURITY.md`](SECURITY.md).
+
+All participants are expected to follow our [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).

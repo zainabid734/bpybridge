@@ -1,8 +1,8 @@
 # Append this block to ~/.codex/config.toml (shared by the Codex app, CLI and IDE extension)
 
-[mcp_servers.blender]
+[mcp_servers.bpybridge]
 command = "python"
-args = ["C:/path/to/blender-agent-bridge/mcp_server/blender_mcp_server.py"]
+args = ["C:/path/to/bpybridge/mcp_server/bpybridge_mcp_server.py"]
 startup_timeout_sec = 30   # generous start-up window (py launcher + first import)
 tool_timeout_sec = 900     # renders can take minutes; Codex's default is 60 s
 

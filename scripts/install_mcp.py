@@ -3,7 +3,7 @@
 
 Supported clients (auto-detected when --client is omitted):
     antigravity     ~/.gemini/antigravity/mcp_config.json        (JSON  mcpServers)
-    codex           ~/.codex/config.toml                         (TOML  [mcp_servers.blender])
+    codex           ~/.codex/config.toml                         (TOML  [mcp_servers.bpybridge])
     claude-desktop  %APPDATA%/Claude/claude_desktop_config.json  (JSON  mcpServers)
     cursor          ~/.cursor/mcp.json                           (JSON  mcpServers)
     claude-code     `claude mcp add --scope user ...`            (CLI)
@@ -32,8 +32,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVER_PATH = ROOT / "mcp_server" / "blender_mcp_server.py"
-SERVER_NAME = "blender"
+SERVER_PATH = ROOT / "mcp_server" / "bpybridge_mcp_server.py"
+SERVER_NAME = "bpybridge"
 ALL_CLIENTS = ("antigravity", "codex", "claude-desktop", "cursor", "claude-code")
 
 
@@ -226,7 +226,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--client", action="append", choices=list(ALL_CLIENTS) + ["all"], default=None,
                         help="client to configure (repeatable). Default: auto-detect installed clients.")
-    parser.add_argument("--name", default=SERVER_NAME, help="MCP server name (default: blender)")
+    parser.add_argument("--name", default=SERVER_NAME, help="MCP server name (default: bpybridge)")
     parser.add_argument("--dry-run", action="store_true", help="show what would change without writing files")
     args = parser.parse_args(argv)
 
@@ -270,7 +270,7 @@ def main(argv=None):
             print(f"       backup: {res['backup']}")
         if res.get("note"):
             print(f"       {res['note']}")
-    print("\nRestart the agent (or reload its MCP servers) and open Blender - the 'blender' tools will appear.")
+    print("\nRestart the agent (or reload its MCP servers) and open Blender - the 'bpybridge' tools will appear.")
     return 1 if failures else 0
 
 

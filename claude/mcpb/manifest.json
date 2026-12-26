@@ -1,10 +1,10 @@
 {
   "manifest_version": "0.3",
-  "name": "blender-agent-bridge",
-  "display_name": "Blender Agent Bridge",
+  "name": "bpybridge",
+  "display_name": "BpyBridge",
   "version": "0.1.0",
-  "description": "Control a live Blender session: model, material, light, render and export 3D scenes. Requires Blender to be open with the Blender Agent Bridge add-on enabled.",
-  "long_description": "Connects Claude to your running Blender window through the Blender Agent Bridge add-on. Inspect the scene, create and modify meshes, assign PBR materials, add modifiers, set up cameras and lights, render previews that Claude can see, take viewport screenshots, run custom bpy scripts, and export .blend / .glb / .gltf / .fbx / .obj / .stl files. Everything happens live in the Blender you have open; nothing is uploaded anywhere.",
+  "description": "Control a live Blender session: model, material, light, render and export 3D scenes. Requires Blender to be open with the BpyBridge add-on enabled.",
+  "long_description": "Connects Claude to your running Blender window through the BpyBridge add-on. Inspect the scene, create and modify meshes, assign PBR materials, add modifiers, set up cameras and lights, render previews that Claude can see, take viewport screenshots, run custom bpy scripts, and export .blend / .glb / .gltf / .fbx / .obj / .stl files. Everything happens live in the Blender you have open; nothing is uploaded anywhere.",
   "author": {
     "name": "Zain"
   },
@@ -12,15 +12,15 @@
   "icon": "icon.png",
   "server": {
     "type": "python",
-    "entry_point": "server/blender_mcp_server.py",
+    "entry_point": "server/bpybridge_mcp_server.py",
     "mcp_config": {
       "command": "python",
       "args": [
-        "${__dirname}/server/blender_mcp_server.py"
+        "${__dirname}/server/bpybridge_mcp_server.py"
       ],
       "env": {
-        "BLENDER_AGENT_BRIDGE_URL": "${user_config.bridge_url}",
-        "BLENDER_AGENT_BRIDGE_TOKEN": "${user_config.bridge_token}"
+        "BPYBRIDGE_URL": "${user_config.bridge_url}",
+        "BPYBRIDGE_TOKEN": "${user_config.bridge_token}"
       }
     }
   },
@@ -101,6 +101,7 @@
   "tools_generated": false,
   "keywords": [
     "blender",
+    "bpybridge",
     "3d",
     "modeling",
     "rendering",
