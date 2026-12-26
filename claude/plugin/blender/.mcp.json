@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "blender": {
+      "command": "py",
+      "args": ["-3", "${CLAUDE_PLUGIN_ROOT}/server/blender_mcp_server.py"]
+    }
+  }
+}

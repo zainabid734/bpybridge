@@ -1,0 +1,562 @@
+#!/usr/bin/env python3
+"""End-to-end test: real Blender (background) <-HTTP-> MCP server <-stdio-> this driver.
+
+    python tests/e2e_test.py
+    python tests/e2e_test.py --blender "D:/Softwares/Blender/blender.exe" --keep
+
+The add-on is installed into a throw-away BLENDER_USER_SCRIPTS folder, so your
+real Blender configuration is never touched by the test.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import queue
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import build_addon  # noqa: E402
+import install_addon  # noqa: E402
+import install_mcp  # noqa: E402
+
+DISCOVERY = Path(tempfile.gettempdir()) / "blender-agent-bridge.json"
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+class McpClient:
+    """Minimal MCP stdio client."""
+
+    def __init__(self, cmd, env=None):
+        self.proc = subprocess.Popen(
+            cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env
+        )
+        self._id = 0
+        self._messages = queue.Queue()
+        self.stderr_lines = []
+        threading.Thread(target=self._read_stdout, daemon=True).start()
+        threading.Thread(target=self._read_stderr, daemon=True).start()
+
+    def _read_stdout(self):
+        for raw in iter(self.proc.stdout.readline, b""):
+            raw = raw.strip()
+            if not raw:
+                continue
+            try:
+                self._messages.put(json.loads(raw.decode("utf-8")))
+            except Exception as exc:  # noqa: BLE001
+                self._messages.put({"_parse_error": str(exc), "_raw": raw[:300].decode("utf-8", "replace")})
+
+    def _read_stderr(self):
+        for raw in iter(self.proc.stderr.readline, b""):
+            self.stderr_lines.append(raw.decode("utf-8", "replace").rstrip())
+
+    def notify(self, method, params=None):
+        msg = {"jsonrpc": "2.0", "method": method}
+        if params is not None:
+            msg["params"] = params
+        self.proc.stdin.write((json.dumps(msg) + "\n").encode("utf-8"))
+        self.proc.stdin.flush()
+
+    def request(self, method, params=None, timeout=120):
+        self._id += 1
+        mid = self._id
+        msg = {"jsonrpc": "2.0", "id": mid, "method": method}
+        if params is not None:
+            msg["params"] = params
+        self.proc.stdin.write((json.dumps(msg) + "\n").encode("utf-8"))
+        self.proc.stdin.flush()
+        deadline = time.time() + timeout
+        while True:
+            remaining = deadline - time.time()
+            if remaining <= 0:
+                raise TimeoutError(f"No response to {method} in {timeout}s. stderr: {self.stderr_lines[-10:]}")
+            try:
+                incoming = self._messages.get(timeout=min(0.2, remaining))
+            except queue.Empty:
+                if self.proc.poll() is not None:
+                    raise RuntimeError(f"MCP server exited early (code {self.proc.returncode}). stderr: {self.stderr_lines[-10:]}")
+                continue
+            if incoming.get("id") == mid:
+                return incoming
+            if "_parse_error" in incoming:
+                raise RuntimeError(f"Non-JSON line on MCP stdout: {incoming}")
+
+    def call_tool(self, name, arguments=None, timeout=700):
+        resp = self.request("tools/call", {"name": name, "arguments": arguments or {}}, timeout=timeout)
+        if "error" in resp:
+            return {"text": json.dumps(resp["error"]), "is_error": True, "images": [], "raw": resp}
+        result = resp["result"]
+        texts = [c["text"] for c in result.get("content", []) if c.get("type") == "text"]
+        images = [c for c in result.get("content", []) if c.get("type") == "image"]
+        return {"text": "\n".join(texts), "is_error": bool(result.get("isError")), "images": images, "raw": resp}
+
+    def close(self):
+        try:
+            self.proc.stdin.close()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            self.proc.wait(timeout=5)
+        except Exception:  # noqa: BLE001
+            self.proc.kill()
+
+
+def _http(method, url, body=None, headers=None, timeout=10):
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method, headers=headers or {})
+    if data is not None:
+        req.add_header("Content-Type", "application/json")
+    try:
+        with _OPENER.open(req, timeout=timeout) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        try:
+            return exc.code, json.loads(exc.read().decode("utf-8"))
+        except Exception:  # noqa: BLE001
+            return exc.code, {}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--blender", default=None)
+    parser.add_argument("--keep", action="store_true", help="keep the temp work dir for inspection")
+    args = parser.parse_args(argv)
+
+    blender = install_addon.find_blender(args.blender)
+    zip_path = build_addon.build()
+    work = Path(tempfile.mkdtemp(prefix="bamber-e2e-"))
+    stop_file = work / "stop"
+    print(f"Blender : {blender}\nZip     : {zip_path}\nWork dir: {work}\n")
+
+    env = dict(os.environ)
+    env["BLENDER_USER_SCRIPTS"] = str(work / "scripts")
+    env["BLENDER_USER_CONFIG"] = str(work / "config")
+    env["BLENDER_USER_EXTENSIONS"] = str(work / "extensions")
+    blender_proc = subprocess.Popen(
+        [blender, "-b", "--factory-startup", "--python", str(ROOT / "tests" / "blender_harness.py"), "--", str(zip_path), str(stop_file)],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env,
+    )
+    blender_lines = []
+    ready = threading.Event()
+
+    def _pump_blender_stdout():
+        for line in blender_proc.stdout:
+            line = line.rstrip()
+            blender_lines.append(line)
+            if line.startswith("HARNESS_READY"):
+                ready.set()
+        ready.set()
+
+    threading.Thread(target=_pump_blender_stdout, daemon=True).start()
+    if not ready.wait(150) or not any(l.startswith("HARNESS_READY") for l in blender_lines):
+        print("Blender harness never became ready. Output:\n" + "\n".join(blender_lines[-40:]))
+        blender_proc.kill()
+        return 2
+
+    discovery = json.loads(DISCOVERY.read_text(encoding="utf-8"))
+    port = discovery["port"]
+    base = f"http://127.0.0.1:{port}"
+    print(f"Bridge  : {base} (token {'set' if discovery.get('token') else 'unset'})\n")
+
+    mcp_env = {k: v for k, v in os.environ.items() if not k.startswith("BLENDER_AGENT_BRIDGE")}
+    py_cmd, py_extra = install_mcp.pick_python()
+    mcp = McpClient([py_cmd, *py_extra, str(ROOT / "mcp_server" / "blender_mcp_server.py")], env=mcp_env)
+
+    results = []
+
+    def check(name, fn):
+        try:
+            detail = fn()
+            results.append((name, True, ""))
+            print(f"PASS  {name}" + (f"  ({detail})" if detail else ""), flush=True)
+        except Exception as exc:  # noqa: BLE001
+            results.append((name, False, f"{type(exc).__name__}: {exc}"))
+            print(f"FAIL  {name}\n      {type(exc).__name__}: {str(exc)[:900]}", flush=True)
+
+    def jdata(out):
+        if out["is_error"]:
+            raise AssertionError("tool returned isError: " + out["text"][:500])
+        return json.loads(out["text"])
+
+    def tool(name, arguments=None, timeout=700):
+        return mcp.call_tool(name, arguments or {}, timeout=timeout)
+
+    # ---- protocol ---------------------------------------------------------
+    def t_initialize():
+        resp = mcp.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "e2e", "version": "1.0"}})
+        res = resp["result"]
+        assert res["protocolVersion"] == "2025-06-18", res
+        assert res["serverInfo"]["name"] == "blender-agent-bridge", res
+        assert "tools" in res["capabilities"], res
+        mcp.notify("notifications/initialized")
+        return res["serverInfo"]["version"]
+
+    check("initialize handshake", t_initialize)
+
+    def t_tools_list():
+        res = mcp.request("tools/list")["result"]
+        names = {t["name"] for t in res["tools"]}
+        expected = {
+            "get_scene_info", "run_python", "create_primitive", "modify_object", "delete_objects",
+            "create_material", "assign_material", "add_modifier", "create_camera", "add_light",
+            "set_render_settings", "render_image", "get_viewport_screenshot", "export_scene",
+            "import_scene", "save_blend", "select_objects", "ping",
+        }
+        assert expected <= names, f"missing: {expected - names}"
+        for t in res["tools"]:
+            assert t.get("description") and isinstance(t.get("inputSchema"), dict), t["name"]
+        return f"{len(names)} tools"
+
+    check("tools/list exposes the full tool set", t_tools_list)
+
+    def t_unknown_method():
+        resp = mcp.request("bogus/method")
+        assert resp["error"]["code"] == -32601, resp
+        return "-32601"
+
+    check("unknown JSON-RPC method is rejected", t_unknown_method)
+
+    def t_ping():
+        data = jdata(tool("ping"))
+        assert data["pong"] is True and data.get("blender_version"), data
+        return f"Blender {data['blender_version']}"
+
+    check("ping reaches Blender", t_ping)
+
+    # ---- scene inspection -------------------------------------------------
+    def t_scene_info():
+        data = jdata(tool("get_scene_info", {"detail": "full"}))
+        names = {o["name"] for o in data["objects"]}
+        assert {"Cube", "Camera", "Light"} <= names, names
+        assert data["render"]["engine"], data
+        return f"{data['object_count']} objects, engine {data['render']['engine']}"
+
+    check("get_scene_info sees the default startup scene", t_scene_info)
+
+    # ---- objects ----------------------------------------------------------
+    def t_create_cube():
+        data = jdata(tool("create_primitive", {"type": "cube", "name": "TestCube", "location": [1, 2, 3]}))
+        assert data["name"] == "TestCube" and data["location"] == [1.0, 2.0, 3.0], data
+        assert data["dimensions"] == [2.0, 2.0, 2.0], data
+        return "TestCube at [1, 2, 3]"
+
+    check("create_primitive cube", t_create_cube)
+
+    def t_create_sphere_material():
+        data = jdata(tool("create_primitive", {"type": "sphere", "name": "RedBall", "location": [0, 0, 1.5], "radius": 0.6, "material": "#ff0000", "shade_smooth": True}))
+        assert data["materials"] == ["RedBall_mat"], data
+        info = jdata(tool("get_scene_info", {"detail": "full"}))
+        ball = next(o for o in info["objects"] if o["name"] == "RedBall")
+        assert ball["mesh"]["polygons"] > 100, ball["mesh"]
+        return f"{ball['mesh']['polygons']} polys"
+
+    check("create_primitive sphere with hex colour material", t_create_sphere_material)
+
+    def t_modify():
+        data = jdata(tool("modify_object", {"name": "TestCube", "location": [0, 0, 2], "rotation": [0, 0, 45], "scale": 2}))
+        assert data["location"] == [0.0, 0.0, 2.0], data
+        assert data["rotation_euler_deg"] == [0.0, 0.0, 45.0], data
+        assert data["dimensions"] == [4.0, 4.0, 4.0], data
+        return "moved / rotated / scaled"
+
+    check("modify_object transform", t_modify)
+
+    def t_rename():
+        data = jdata(tool("modify_object", {"name": "TestCube", "rename": "TestCubeRenamed"}))
+        assert data["name"] == "TestCubeRenamed", data
+        jdata(tool("modify_object", {"name": "TestCubeRenamed", "rename": "TestCube"}))
+        return "round-trip rename ok"
+
+    check("modify_object rename", t_rename)
+
+    # ---- materials --------------------------------------------------------
+    def t_material():
+        mat = jdata(tool("create_material", {"name": "Gold", "color": "#ffcc33", "metallic": 1.0, "roughness": 0.2}))
+        assert mat["metallic"] == 1.0 and abs(mat["roughness"] - 0.2) < 1e-6, mat
+        r, g, b, a = mat["base_color"]
+        assert r > 0.9 and 0.5 < g < 0.75 and b < 0.1, mat["base_color"]  # sRGB #ffcc33 -> linear
+        assigned = jdata(tool("assign_material", {"object": "RedBall", "material": "Gold"}))
+        assert assigned["materials"] == ["Gold"], assigned
+        return f"base_color linear {mat['base_color']}"
+
+    check("create_material + assign_material", t_material)
+
+    def t_emission():
+        mat = jdata(tool("create_material", {"name": "Glow", "color": "#000000", "emission": "#00ff88", "emission_strength": 4.0}))
+        assert mat["emission_strength"] == 4.0, mat
+        assert mat["emission_color"][1] > 0.9, mat["emission_color"]
+        return "emission ok"
+
+    check("create_material emission", t_emission)
+
+    # ---- modifiers --------------------------------------------------------
+    def t_subsurf():
+        data = jdata(tool("add_modifier", {"object": "RedBall", "type": "SUBSURF", "params": {"levels": 2, "render_levels": 2}}))
+        props = data["modifier"]["properties"]
+        assert props["levels"] == 2 and props["render_levels"] == 2, props
+        assert "SUBSURF" in data["modifiers"], data
+        return f"SUBSURF levels={props['levels']}"
+
+    check("add_modifier SUBSURF with params", t_subsurf)
+
+    def t_bevel():
+        data = jdata(tool("add_modifier", {"object": "TestCube", "type": "BEVEL", "params": {"width": 0.15, "segments": 3}}))
+        props = data["modifier"]["properties"]
+        assert abs(props["width"] - 0.15) < 1e-6 and props["segments"] == 3, props
+        assert not data.get("warnings"), data.get("warnings")
+        return f"BEVEL width={props['width']}"
+
+    check("add_modifier BEVEL with params", t_bevel)
+
+    def t_bad_modifier():
+        out = tool("add_modifier", {"object": "TestCube", "type": "NOT_A_MODIFIER"})
+        assert out["is_error"] and "Valid types" in out["text"], out["text"][:200]
+        return "friendly error"
+
+    check("add_modifier rejects unknown types with a helpful error", t_bad_modifier)
+
+    # ---- cameras / lights -------------------------------------------------
+    def t_camera():
+        data = jdata(tool("create_camera", {"name": "E2ECam", "location": [6, -6, 4], "look_at": [0, 0, 1], "lens": 35}))
+        assert data["camera"]["is_scene_camera"] is True and data["camera"]["lens"] == 35.0, data
+        rot = data["rotation_euler_deg"]
+        assert 55 < rot[0] < 75 and abs(rot[1]) < 1e-6 and 35 < rot[2] < 55, rot
+        return f"aimed at origin, rot {rot}"
+
+    check("create_camera aims at look_at and becomes scene camera", t_camera)
+
+    def t_lights():
+        sun = jdata(tool("add_light", {"type": "SUN", "name": "E2ESun", "rotation": [50, 0, 30], "energy": 3.0}))
+        assert sun["light"]["type"] == "SUN" and sun["light"]["energy"] == 3.0, sun
+        area = jdata(tool("add_light", {"type": "AREA", "name": "E2EArea", "location": [3, -3, 5], "look_at": [0, 0, 0], "energy": 600, "size": 3}))
+        assert area["light"]["type"] == "AREA", area
+        return "SUN + AREA created"
+
+    check("add_light SUN and AREA", t_lights)
+
+    # ---- render settings + rendering ---------------------------------------
+    def t_render_settings():
+        data = jdata(tool("set_render_settings", {"engine": "CYCLES", "resolution_x": 96, "resolution_y": 64, "samples": 2, "world_color": "#223344", "world_strength": 0.4, "film_transparent": False}))
+        assert data["engine"] == "CYCLES", data
+        assert data["effective_resolution"] == [96, 64], data
+        assert data["samples"] == 2, data
+        assert data["camera"] == "E2ECam", data
+        assert data["world_strength"] == 0.4, data
+        return f"{data['effective_resolution']} @ {data['engine']}"
+
+    check("set_render_settings", t_render_settings)
+
+    def t_render():
+        out_file = work / "render.png"
+        data = jdata(tool("render_image", {"filepath": str(out_file), "include_image": True}))
+        assert out_file.exists() and out_file.stat().st_size > 1000, data
+        assert data["width"] == 96 and data["height"] == 64, data
+        assert "base64" not in data, "base64 should be moved into an image block"
+        return f"{out_file.name}, {data['size_bytes']} bytes in {data['render_time_s']}s"
+
+    check("render_image writes a PNG and returns an image block", t_render)
+
+    def t_render_image_block():
+        out = tool("render_image", {"filepath": str(work / "render2.png"), "include_image": True})
+        assert not out["is_error"], out["text"][:300]
+        assert len(out["images"]) == 1 and out["images"][0]["mimeType"] == "image/png", out["images"]
+        assert len(out["images"][0]["data"]) > 500, "image data suspiciously small"
+        return f"image block {len(out['images'][0]['data'])} b64 chars"
+
+    check("render_image(include_image) returns MCP image content", t_render_image_block)
+
+    def t_screenshot_background():
+        out = tool("get_viewport_screenshot", {})
+        assert out["is_error"] and "render_image" in out["text"] and "GUI" in out["text"], out["text"][:300]
+        return "explains GUI requirement in background mode"
+
+    check("get_viewport_screenshot degrades gracefully in background mode", t_screenshot_background)
+
+    # ---- run_python -------------------------------------------------------
+    def t_python():
+        data = jdata(tool("run_python", {"code": "print('hello from blender')\nresult = {'verts': len(bpy.data.objects['TestCube'].data.vertices), 'count': len(bpy.data.objects)}"}))
+        assert "hello from blender" in data["stdout"], data
+        assert data["result"]["verts"] == 8 and data["result"]["count"] >= 7, data
+        return f"stdout captured, {data['result']['count']} objects visible"
+
+    check("run_python captures stdout and returns `result`", t_python)
+
+    def t_python_error():
+        out = tool("run_python", {"code": "x = 1 / 0"})
+        assert out["is_error"] and "ZeroDivisionError" in out["text"], out["text"][:300]
+        return "ZeroDivisionError surfaced"
+
+    check("run_python reports exceptions to the agent", t_python_error)
+
+    def t_python_exit():
+        out = tool("run_python", {"code": "import sys; sys.exit(3)"})
+        assert out["is_error"] and "sys.exit" in out["text"], out["text"][:300]
+        # Blender must still be alive afterwards
+        assert jdata(tool("ping"))["pong"] is True
+        return "sys.exit blocked, Blender still alive"
+
+    check("run_python survives sys.exit", t_python_exit)
+
+    def t_python_custom_mesh():
+        code = (
+            "import bmesh\n"
+            "me = bpy.data.meshes.new('DiamondMesh')\n"
+            "bm = bmesh.new()\n"
+            "bmesh.ops.create_cone(bm, cap_ends=True, segments=6, radius1=0.8, radius2=0.0, depth=1.6)\n"
+            "bm.to_mesh(me); bm.free()\n"
+            "ob = bpy.data.objects.new('Diamond', me)\n"
+            "bpy.context.scene.collection.objects.link(ob)\n"
+            "ob.location = (0, 0, 3)\n"
+            "result = {'verts': len(me.vertices), 'faces': len(me.polygons)}\n"
+        )
+        data = jdata(tool("run_python", {"code": code}))
+        assert data["result"]["verts"] == 7 and data["result"]["faces"] == 7, data
+        info = jdata(tool("get_scene_info", {"detail": "full"}))
+        diamond = next(o for o in info["objects"] if o["name"] == "Diamond")
+        assert diamond["mesh"]["vertices"] == 7, diamond["mesh"]
+        return "bmesh cone created via run_python"
+
+    check("run_python builds a custom bmesh mesh", t_python_custom_mesh)
+
+    # ---- export / import / save ------------------------------------------
+    def t_exports():
+        sizes = {}
+        for fmt in ("glb", "obj", "fbx", "stl"):
+            target = work / f"export.{fmt}"
+            data = jdata(tool("export_scene", {"filepath": str(target), "format": fmt}))
+            assert target.exists() and target.stat().st_size > 200, (fmt, data)
+            sizes[fmt] = data["size_bytes"]
+        return " ".join(f"{k}:{v}B" for k, v in sizes.items())
+
+    check("export_scene glb / obj / fbx / stl", t_exports)
+
+    def t_export_relative():
+        data = jdata(tool("export_scene", {"filepath": "e2e_relative_export.glb"}))
+        p = Path(data["filepath"])
+        assert p.is_absolute() and p.exists() and p.parent.name == "blender-agent-bridge", data
+        assert p.suffix == ".glb", data
+        p.unlink(missing_ok=True)
+        return "relative path resolved into output folder"
+
+    check("export_scene relative path goes to the output folder", t_export_relative)
+
+    def t_import():
+        before = jdata(tool("get_scene_info"))["object_count"]
+        data = jdata(tool("import_scene", {"filepath": str(work / "export.glb")}))
+        assert data["count"] >= 1, data
+        after = jdata(tool("get_scene_info"))["object_count"]
+        assert after == before + data["count"], (before, after, data)
+        jdata(tool("delete_objects", {"names": data["imported"]}))
+        return f"imported {data['count']} objects"
+
+    check("import_scene glb round-trip", t_import)
+
+    def t_save():
+        target = work / "e2e_scene.blend"
+        data = jdata(tool("save_blend", {"filepath": str(target)}))
+        assert target.exists() and target.stat().st_size > 1000, data
+        assert Path(data["filepath"]).resolve() == target.resolve(), data
+        return f"{target.name} ({target.stat().st_size} bytes)"
+
+    check("save_blend writes the file", t_save)
+
+    # ---- selection / deletion / errors ------------------------------------
+    def t_select():
+        data = jdata(tool("select_objects", {"names": ["TestCube"], "active": "TestCube"}))
+        assert data["selected"] == ["TestCube"] and data["active"] == "TestCube", data
+        return "selected + active"
+
+    check("select_objects", t_select)
+
+    def t_delete():
+        data = jdata(tool("delete_objects", {"names": ["TestCube"]}))
+        assert data["deleted"] == ["TestCube"], data
+        info = jdata(tool("get_scene_info"))
+        assert all(o["name"] != "TestCube" for o in info["objects"]), "TestCube still present"
+        return f"{data['remaining_objects']} objects remain"
+
+    check("delete_objects removes the object", t_delete)
+
+    def t_delete_missing():
+        out = tool("delete_objects", {"names": ["NoSuchThing"]})
+        assert out["is_error"] and "Not found" in out["text"], out["text"][:300]
+        return "clear error"
+
+    check("delete_objects reports missing names", t_delete_missing)
+
+    def t_unknown_tool():
+        out = tool("does_not_exist", {})
+        assert out["is_error"] and "Unknown tool" in out["text"], out["text"][:200]
+        return "Unknown tool error"
+
+    check("unknown tool name is rejected", t_unknown_tool)
+
+    def t_bad_object():
+        out = tool("modify_object", {"name": "RedBal", "location": [0, 0, 0]})
+        assert out["is_error"] and "Did you mean: RedBall" in out["text"], out["text"][:300]
+        return "suggests closest name"
+
+    check("unknown object name gives a did-you-mean hint", t_bad_object)
+
+    # ---- HTTP layer / auth ------------------------------------------------
+    def t_health():
+        status, data = _http("GET", base + "/health")
+        assert status == 200 and data.get("ok") and data.get("requires_token") is True, (status, data)
+        return "health ok, token required"
+
+    check("GET /health", t_health)
+
+    def t_auth_required():
+        status, data = _http("POST", base + "/rpc", {"method": "ping", "params": {}})
+        assert status == 401 and data["error"]["type"] == "Unauthorized", (status, data)
+        status, data = _http("POST", base + "/rpc", {"method": "ping", "params": {}}, headers={"X-Bridge-Token": "wrong"})
+        assert status == 401, (status, data)
+        status, data = _http("POST", base + "/rpc", {"method": "ping", "params": {}}, headers={"X-Bridge-Token": discovery["token"]})
+        assert status == 200 and data["ok"] is True, (status, data)
+        return "401 without token, 200 with token"
+
+    check("bridge rejects requests without the session token", t_auth_required)
+
+    def t_bad_json():
+        status, data = _http("POST", base + "/rpc", None, headers={"X-Bridge-Token": discovery["token"]})
+        assert status == 400, (status, data)
+        return "400 on empty body"
+
+    check("bridge validates malformed requests", t_bad_json)
+
+    # ---- cleanup ----------------------------------------------------------
+    mcp.close()
+    stop_file.write_text("stop")
+    try:
+        blender_proc.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        blender_proc.kill()
+    if not args.keep:
+        shutil.rmtree(work, ignore_errors=True)
+    else:
+        print(f"\nKept work dir: {work}")
+
+    failed = [r for r in results if not r[1]]
+    print("\n" + "=" * 64)
+    print(f"RESULT: {len(results) - len(failed)}/{len(results)} passed")
+    for name, ok, detail in failed:
+        print(f"  FAILED: {name}\n          {detail[:500]}")
+    if failed:
+        print("\nLast Blender output:\n" + "\n".join(blender_lines[-25:]))
+        print("\nMCP stderr tail:\n" + "\n".join(mcp.stderr_lines[-15:]))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

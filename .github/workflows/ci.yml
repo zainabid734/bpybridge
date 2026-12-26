@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sanity:
+    name: Syntax + CLI smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Byte-compile all Python sources
+        run: python -m compileall -q blender_addon mcp_server scripts tests examples claude
+
+      - name: MCP server CLI smoke test
+        run: |
+          python mcp_server/blender_mcp_server.py --version
+          python scripts/build_addon.py
+          python scripts/build_claude_bundles.py --no-pack
+
+  e2e:
+    name: E2E tests (Blender ${{ matrix.blender }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        blender: ["4.0.2", "4.2.3"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Blender runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 \
+            libsm6 libice6 libgl1 libegl1 libgomp1
+
+      - name: Cache Blender
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: ~/blender
+          key: blender-${{ matrix.blender }}-linux-x64
+
+      - name: Download Blender
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        env:
+          BLENDER_VERSION: ${{ matrix.blender }}
+        run: |
+          set -euo pipefail
+          minor="${BLENDER_VERSION%.*}"
+          url="https://download.blender.org/release/Blender${minor}/blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          echo "Fetching $url"
+          curl -fsSL "$url" -o /tmp/blender.tar.xz
+          mkdir -p "$HOME/blender"
+          tar -xJf /tmp/blender.tar.xz -C "$HOME/blender" --strip-components=1
+          "$HOME/blender/blender" --version | head -1
+
+      - name: Run end-to-end test suite
+        run: python tests/e2e_test.py --blender "$HOME/blender/blender"

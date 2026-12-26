@@ -1,0 +1,135 @@
+{
+  "manifest_version": "0.3",
+  "name": "blender-agent-bridge",
+  "display_name": "Blender Agent Bridge",
+  "version": "0.1.0",
+  "description": "Control a live Blender session: model, material, light, render and export 3D scenes. Requires Blender to be open with the Blender Agent Bridge add-on enabled.",
+  "long_description": "Connects Claude to your running Blender window through the Blender Agent Bridge add-on. Inspect the scene, create and modify meshes, assign PBR materials, add modifiers, set up cameras and lights, render previews that Claude can see, take viewport screenshots, run custom bpy scripts, and export .blend / .glb / .gltf / .fbx / .obj / .stl files. Everything happens live in the Blender you have open; nothing is uploaded anywhere.",
+  "author": {
+    "name": "Zain"
+  },
+  "license": "MIT",
+  "icon": "icon.png",
+  "server": {
+    "type": "python",
+    "entry_point": "server/blender_mcp_server.py",
+    "mcp_config": {
+      "command": "python",
+      "args": [
+        "${__dirname}/server/blender_mcp_server.py"
+      ],
+      "env": {
+        "BLENDER_AGENT_BRIDGE_URL": "${user_config.bridge_url}",
+        "BLENDER_AGENT_BRIDGE_TOKEN": "${user_config.bridge_token}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "get_scene_info",
+      "description": "Inspect the current Blender scene: objects (name, type, transform, dimensions, materials, modifiers), active/selected objects, collections, materials, world and render settings."
+    },
+    {
+      "name": "run_python",
+      "description": "Run arbitrary Python inside Blender's main thread with full access to bpy, bmesh and mathutils."
+    },
+    {
+      "name": "create_primitive",
+      "description": "Add a primitive mesh object (cube, sphere, ico_sphere, cylinder, cone, plane, torus, monkey)."
+    },
+    {
+      "name": "modify_object",
+      "description": "Change an object's transform, name, visibility or shading."
+    },
+    {
+      "name": "delete_objects",
+      "description": "Delete objects by name (optionally with their children)."
+    },
+    {
+      "name": "create_material",
+      "description": "Create (or update) a Principled BSDF material."
+    },
+    {
+      "name": "assign_material",
+      "description": "Assign an existing material to an object (replaces all of its material slots with that material)."
+    },
+    {
+      "name": "add_modifier",
+      "description": "Add a modifier to an object and optionally set its properties."
+    },
+    {
+      "name": "create_camera",
+      "description": "Create a camera."
+    },
+    {
+      "name": "add_light",
+      "description": "Create a light."
+    },
+    {
+      "name": "set_render_settings",
+      "description": "Update render and output settings (engine, resolution, samples, film transparency, frames, active camera, world colour, output format) and return the resulting configuration."
+    },
+    {
+      "name": "render_image",
+      "description": "Render a still image of the current scene (uses the scene camera unless `camera` is given) and return the saved file path."
+    },
+    {
+      "name": "get_viewport_screenshot",
+      "description": "Capture the current 3D Viewport exactly as the user sees it (what you see in the viewport: solid/material preview, overlays, camera view)."
+    },
+    {
+      "name": "export_scene",
+      "description": "Export the scene (or only the selected objects) to glb, gltf, fbx, obj or stl and return the file path and size."
+    },
+    {
+      "name": "import_scene",
+      "description": "Import a 3D file (glb, gltf, fbx, obj, stl) into the current scene."
+    },
+    {
+      "name": "save_blend",
+      "description": "Save the current scene as a .blend file (Save As when `filepath` is given, otherwise save in place)."
+    },
+    {
+      "name": "select_objects",
+      "description": "Select objects and/or set the active object (useful before export_scene with selected_only, or to frame something in the viewport)."
+    },
+    {
+      "name": "ping",
+      "description": "Check that Blender is reachable; returns the bridge version, Blender version, open file and active scene."
+    }
+  ],
+  "tools_generated": false,
+  "keywords": [
+    "blender",
+    "3d",
+    "modeling",
+    "rendering",
+    "materials",
+    "mcp"
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "python": ">=3.8,<4.0"
+    }
+  },
+  "user_config": {
+    "bridge_url": {
+      "type": "string",
+      "title": "Bridge URL (optional)",
+      "description": "Leave empty to find the bridge automatically. Set e.g. http://127.0.0.1:9876 only if auto-discovery fails.",
+      "default": ""
+    },
+    "bridge_token": {
+      "type": "string",
+      "title": "Bridge token (optional)",
+      "description": "Leave empty to use the token from the auto-discovered bridge file.",
+      "sensitive": true,
+      "default": ""
+    }
+  }
+}
