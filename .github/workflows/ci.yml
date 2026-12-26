@@ -31,9 +31,9 @@ jobs:
 
       - name: Verify plugin MCP config helper
         run: |
-          python claude/plugin/blender/scripts/setup_mcp.py --check --platform win32
-          python claude/plugin/blender/scripts/setup_mcp.py --print --platform darwin
-          python claude/plugin/blender/scripts/setup_mcp.py --print --platform linux
+          python claude/plugin/bpybridge/scripts/setup_mcp.py --check --platform win32
+          python claude/plugin/bpybridge/scripts/setup_mcp.py --print --platform darwin
+          python claude/plugin/bpybridge/scripts/setup_mcp.py --print --platform linux
 
   e2e:
     name: E2E tests (Blender ${{ matrix.blender }})

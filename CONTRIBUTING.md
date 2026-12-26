@@ -61,7 +61,7 @@ It takes three edits (plus a rebuild):
    python scripts/build_claude_bundles.py            # needs npx; --no-pack skips the .mcpb pack step
    ```
 
-5. Update the tool table in `README.md` (and the tool list in `claude/skill/blender/SKILL.md`).
+5. Update the tool table in `README.md` (and the tool list in `claude/skill/bpybridge/SKILL.md`).
 
 ## Project layout
 
