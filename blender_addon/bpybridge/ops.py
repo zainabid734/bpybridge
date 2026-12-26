@@ -1238,3 +1238,181 @@ def op_save_blend(filepath=None):
     else:
         raise OpError("This .blend has never been saved. Pass a 'filepath' to save it.")
     return {"filepath": bpy.data.filepath}
+
+
+# ---------------------------------------------------------------------------
+# Visual feedback & project safety (0.3.0)
+# ---------------------------------------------------------------------------
+
+_VIEW_DIRECTIONS = {
+    "three_quarter": (1.0, -1.0, 0.6),
+    "front": (0.0, -1.0, 0.25),
+    "back": (0.0, 1.0, 0.25),
+    "right": (1.0, 0.0, 0.25),
+    "left": (-1.0, 0.0, 0.25),
+    "top": (0.0, -0.35, 1.0),
+    "bottom": (0.0, 0.35, -1.0),
+}
+
+
+def _visible_bounds():
+    """Bounding box (min, max) of visible mesh objects, or None."""
+    points = []
+    for obj in bpy.data.objects:
+        if obj.type != "MESH" or obj.hide_render or obj.hide_viewport:
+            continue
+        for corner in obj.bound_box:
+            points.append(obj.matrix_world @ Vector(corner))
+    if not points:
+        return None
+    return (
+        Vector((min(p.x for p in points), min(p.y for p in points), min(p.z for p in points))),
+        Vector((max(p.x for p in points), max(p.y for p in points), max(p.z for p in points))),
+    )
+
+
+@handler("render_multiview")
+def op_render_multiview(
+    views=None, target=None, distance=None, name_prefix="inspect",
+    filepath=None, resolution_x=640, resolution_y=400, samples=24,
+    engine=None, return_base64=False,
+):
+    """Render several angles of the scene in one call for visual inspection."""
+    scene = _scene()
+    selected = list(views) if views else ["three_quarter", "front", "top"]
+    if not selected:
+        raise OpError("'views' must contain at least one angle.")
+    unknown = [v for v in selected if v not in _VIEW_DIRECTIONS]
+    if unknown:
+        raise OpError(
+            f"Unknown view(s): {', '.join(unknown)}. "
+            f"Choose from: {', '.join(_VIEW_DIRECTIONS)}."
+        )
+    bounds = _visible_bounds()
+    if target is not None:
+        if not isinstance(target, (list, tuple)) or len(target) != 3:
+            raise OpError("'target' must be [x, y, z].")
+        aim = Vector(float(v) for v in target)
+    elif bounds is not None:
+        aim = (bounds[0] + bounds[1]) * 0.5
+    else:
+        aim = Vector((0.0, 0.0, 0.0))
+    if distance is None:
+        diag = (bounds[1] - bounds[0]).length if bounds is not None else 2.0
+        dist = max(2.0, diag * 1.4)
+    else:
+        dist = float(distance)
+        if dist <= 0:
+            raise OpError("'distance' must be positive.")
+
+    # Base path: filepath can be a directory or a filename stem.
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    base = _resolve_path(filepath, os.path.join(_output_dir(), f"{name_prefix}_{stamp}"))
+    if os.path.isdir(base):
+        prefix, out_dir = name_prefix, base
+    else:
+        if base.lower().endswith((".png", ".jpg", ".jpeg")):
+            base = os.path.splitext(base)[0]
+        prefix = os.path.basename(base) or name_prefix
+        out_dir = os.path.dirname(base) or _output_dir()
+    os.makedirs(out_dir, exist_ok=True)
+
+    # Temporary inspection camera; restore everything afterwards.
+    cam_data = bpy.data.cameras.new("BpyBridgeInspectCam")
+    cam_data.lens = 45
+    cam = bpy.data.objects.new("BpyBridgeInspectCam", cam_data)
+    scene.collection.objects.link(cam)
+    r = scene.render
+    saved = {
+        "camera": scene.camera,
+        "filepath": r.filepath,
+        "file_format": r.image_settings.file_format,
+        "engine": r.engine,
+        "resolution_x": r.resolution_x,
+        "resolution_y": r.resolution_y,
+        "resolution_percentage": r.resolution_percentage,
+        "samples": getattr(scene.cycles, "samples", None) if hasattr(scene, "cycles") else None,
+    }
+    scene.camera = cam
+    rendered = []
+    try:
+        for view in selected:
+            direction = Vector(_VIEW_DIRECTIONS[view]).normalized()
+            cam.location = aim + direction * dist
+            cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
+            path = os.path.join(out_dir, f"{prefix}_{view}.png")
+            info = op_render_image(
+                filepath=path, resolution_x=resolution_x, resolution_y=resolution_y,
+                samples=samples, engine=engine, return_base64=return_base64,
+            )
+            info["view"] = view
+            rendered.append(info)
+    finally:
+        scene.camera = saved["camera"]
+        r.filepath = saved["filepath"]
+        r.image_settings.file_format = saved["file_format"]
+        r.engine = saved["engine"]
+        r.resolution_x = saved["resolution_x"]
+        r.resolution_y = saved["resolution_y"]
+        r.resolution_percentage = saved["resolution_percentage"]
+        if saved["samples"] is not None and hasattr(scene, "cycles"):
+            scene.cycles.samples = saved["samples"]
+        bpy.data.objects.remove(cam, do_unlink=True)
+        bpy.data.cameras.remove(cam_data, do_unlink=True)
+    return {
+        "target": [round(float(v), 4) for v in aim],
+        "distance": round(dist, 4),
+        "views": rendered,
+        "count": len(rendered),
+        "camera_restored": True,
+    }
+
+
+@handler("create_checkpoint")
+def op_create_checkpoint(name=None, filepath=None):
+    """Save a safe .blend snapshot copy without changing the open file."""
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    label = str(name).strip() if name else f"checkpoint_{stamp}"
+    path = _resolve_path(filepath, f"{label}.blend" if label else f"checkpoint_{stamp}.blend")
+    if not path.lower().endswith(".blend"):
+        path += ".blend"
+    _call_op(bpy.ops.wm, "save_as_mainfile", filepath=path, copy=True)
+    if not os.path.exists(path):
+        raise OpError(f"Checkpoint did not write a file at '{path}'.")
+    entry = {
+        "name": label,
+        "filepath": path,
+        "size_bytes": os.path.getsize(path),
+        "created_at": time.time(),
+        "current_file": bpy.data.filepath or None,
+    }
+    bridge._state.checkpoints.appendleft(entry)
+    entry["note"] = (
+        "Snapshot saved as a copy; the open scene is unchanged. "
+        "To roll back, open this .blend file in Blender."
+    )
+    return entry
+
+
+@handler("list_checkpoints")
+def op_list_checkpoints(limit=20):
+    """List checkpoints created in this bridge session."""
+    items = list(bridge._state.checkpoints)[: max(1, min(int(limit), 100))]
+    out = []
+    for item in items:
+        copy = dict(item)
+        copy["exists"] = os.path.exists(item["filepath"])
+        copy["size_bytes"] = os.path.getsize(item["filepath"]) if copy["exists"] else 0
+        out.append(copy)
+    return {"count": len(out), "checkpoints": out}
+
+
+@handler("get_request_history")
+def op_get_request_history(limit=25):
+    """Return recent mutating requests for auditing and checkpoint planning."""
+    items = list(bridge._state.request_history)[: max(1, min(int(limit), 100))]
+    return {
+        "count": len(items),
+        "total_served": bridge._state.requests_served,
+        "history": items,
+    }

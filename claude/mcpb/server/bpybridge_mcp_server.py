@@ -33,7 +33,7 @@ import urllib.error
 import urllib.request
 
 SERVER_NAME = "bpybridge"
-SERVER_VERSION = "0.2.0"
+SERVER_VERSION = "0.3.0"
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 DEFAULT_PORT = 9876
 DISCOVERY_FILENAME = "bpybridge.json"
@@ -501,6 +501,66 @@ TOOLS = [
         },
     },
     {
+        "name": "render_multiview",
+        "description": (
+            "Render the current scene from several angles in one call for visual inspection "
+            "(default: three_quarter, front, top). Automatically frames visible mesh objects "
+            "with a temporary camera, then restores the original camera and render settings. "
+            "Set include_image=true to receive every view as an image block."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "views": {
+                    "type": "array",
+                    "items": {"type": "string", "enum": ["three_quarter", "front", "back", "right", "left", "top", "bottom"]},
+                    "description": "Angles to render (default ['three_quarter', 'front', 'top']).",
+                },
+                "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "World point [x, y, z] to aim at; defaults to the bounding-box centre of visible meshes."},
+                "distance": {"type": "number", "minimum": 0.1, "description": "Camera distance in metres; defaults to ~1.4x the scene diagonal."},
+                "name_prefix": {"type": "string", "description": "Filename prefix when 'filepath' is omitted (default 'inspect_<timestamp>')."},
+                "filepath": {"type": "string", "description": "Directory or output filename stem for the rendered view PNGs."},
+                "resolution_x": {"type": "integer", "minimum": 1},
+                "resolution_y": {"type": "integer", "minimum": 1},
+                "samples": {"type": "integer", "minimum": 1},
+                "engine": {"type": "string", "description": "'CYCLES', 'EEVEE' or 'WORKBENCH'."},
+                "include_image": {"type": "boolean", "description": "Also return all rendered views as image blocks (default false)."},
+            },
+        },
+        "timeout": 600,
+    },
+    {
+        "name": "create_checkpoint",
+        "description": (
+            "Save a .blend snapshot copy of the current scene without changing the open file. "
+            "Use before large or destructive edits so the user can roll back by opening the snapshot."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "Short label for the checkpoint (default timestamped)."},
+                "filepath": {"type": "string", "description": "Absolute .blend path; relative paths go to the bridge output folder."},
+            },
+        },
+        "timeout": 300,
+    },
+    {
+        "name": "list_checkpoints",
+        "description": "List checkpoints created via create_checkpoint in this bridge session, with existence and size.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Maximum checkpoints to return (default 20)."}},
+        },
+    },
+    {
+        "name": "get_request_history",
+        "description": "Return recent mutating requests (method, timestamp, ok/error) for auditing and checkpoint planning. Never includes tokens.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Maximum entries to return (default 25)."}},
+        },
+    },
+    {
         "name": "ping",
         "description": "Check that Blender is reachable; returns the bridge version, Blender version, open file and active scene.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -532,14 +592,24 @@ def _tool_error(text):
 
 def _tool_result(name, result):
     image_b64 = None
-    if isinstance(result, dict) and result.get("base64"):
-        image_b64 = result.pop("base64")
+    extra_images = []
+    if isinstance(result, dict):
+        if result.get("base64"):
+            image_b64 = result.pop("base64")
+        if isinstance(result.get("views"), list):
+            for item in result["views"]:
+                if isinstance(item, dict) and item.get("base64"):
+                    b64 = item.pop("base64")
+                    path = str(item.get("filepath", "")).lower()
+                    mime = "image/jpeg" if path.endswith((".jpg", ".jpeg")) else "image/png"
+                    extra_images.append({"type": "image", "data": b64, "mimeType": mime})
     text = json.dumps(result, indent=2, ensure_ascii=False) if not isinstance(result, str) else result
     content = [{"type": "text", "text": text}]
     if image_b64:
         path = str(result.get("filepath", "")).lower() if isinstance(result, dict) else ""
         mime = "image/jpeg" if path.endswith((".jpg", ".jpeg")) else "image/png"
         content.append({"type": "image", "data": image_b64, "mimeType": mime})
+    content.extend(extra_images)
     return {"content": content, "isError": False}
 
 
@@ -553,7 +623,7 @@ def handle_tool_call(params):
         return _tool_error("Tool 'arguments' must be an object.")
     args = dict(args)
     timeout = args.pop("timeout", None) or spec.get("timeout") or DEFAULT_TIMEOUT
-    if name == "render_image":
+    if name in ("render_image", "render_multiview"):
         include_image = bool(args.pop("include_image", False))
         if include_image:
             args["return_base64"] = True

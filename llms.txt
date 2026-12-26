@@ -1,6 +1,6 @@
 # BpyBridge
 
-> BpyBridge is an open-source MCP server that connects a live Blender session to Claude, Codex, Cursor, Antigravity and any MCP-capable AI agent. It lets the agent inspect and edit the Blender window you already have open — modelling, materials, modifiers, lighting, cameras, rendering with inline image previews, viewport screenshots, file export/import, and `run_python` — without uploading anything anywhere.
+> BpyBridge is an open-source MCP server that connects a live Blender session to Claude, Codex, Cursor, Antigravity and any MCP-capable AI agent. It lets the agent inspect and edit the Blender window you already have open — modelling, materials, modifiers, lighting, cameras, single- and multi-angle rendering with inline image previews, viewport screenshots, `.blend` checkpoints and request history, file export/import, and `run_python` — without uploading anything anywhere.
 
 Repository: https://github.com/zainabid734/bpybridge
 License: MIT
@@ -40,11 +40,12 @@ MCP config (absolute path to the server file):
 
 On Windows use `"py"` with `["-3", ".../bpybridge_mcp_server.py"]`.
 
-## Tools (18)
+## Tools (22)
 
 `get_scene_info`, `run_python`, `create_primitive`, `modify_object`, `delete_objects`,
 `create_material`, `assign_material`, `add_modifier`, `create_camera`, `add_light`,
-`set_render_settings`, `render_image`, `get_viewport_screenshot`, `export_scene`,
+`set_render_settings`, `render_image`, `render_multiview`, `get_viewport_screenshot`,
+`create_checkpoint`, `list_checkpoints`, `get_request_history`, `export_scene`,
 `import_scene`, `save_blend`, `select_objects`, `ping`.
 
 ## Security
@@ -56,12 +57,14 @@ Localhost-only (`127.0.0.1`, port 9876 by default), random per-session token in
 ## Documentation & agent resources
 
 - [README / FAQ](README.md) — install, tools, troubleshooting, and the FAQ "Is there a tool that connects Blender with Codex or Cursor?"
-- [Tool cookbook](references/tool-cookbook.md) — exact JSON arguments for all 18 tools
+- [Tool cookbook](references/tool-cookbook.md) — exact JSON arguments for all 22 tools
+- [Visual inspection loop](references/visual-inspection.md) — multi-angle feedback, defect checklist
+- [Environment composition](references/environment-composition.md) — spatial planning, layering, scale anchors
 - [Materials & lighting](references/materials-and-lighting.md) — numeric Principled BSDF and lighting recipes
 - [Live-scene safety](references/live-scene-safety.md) — checklist for editing a user's open scene
 - [Blender compatibility](references/blender-compatibility.md) — 3.6 → 5.x and headless notes
 - [Agent rules template](templates/AGENTS.md) — drop-in `AGENTS.md` / `CLAUDE.md` / `.cursorrules`
-- [Prompt templates](templates/prompts/) — 6 copy-paste task prompts
+- [Prompt templates](templates/prompts/) — 7 copy-paste task prompts (including full environments)
 - [Claude skill](claude/skill/bpybridge/SKILL.md) — skill + bundled references + CLI fallback
 - [CHANGELOG](CHANGELOG.md) — release history
 - [CONTRIBUTING](CONTRIBUTING.md) — how to contribute tools, docs and fixes

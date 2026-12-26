@@ -4,7 +4,9 @@
 
 | Version | Supported |
 |---|---|
-| 0.1.x | ✅ |
+| 0.3.x | ✅ |
+| 0.2.x | ✅ |
+| 0.1.x | Security fixes only (published as Blender Agent Bridge) |
 | < 0.1 | ❌ |
 
 ## Reporting a vulnerability

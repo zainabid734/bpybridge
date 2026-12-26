@@ -6,6 +6,36 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
+Visual feedback loop and project safety, based on community feedback about professional 3D workflows.
+
+### Added
+
+- **`render_multiview`** — render up to seven named angles (`three_quarter`, `front`, `back`,
+  `right`, `left`, `top`, `bottom`) in one call with inline image blocks. Auto-frames the visible
+  mesh bounds (or an explicit `target`/`distance`) and restores the original camera and render
+  settings afterwards.
+- **`create_checkpoint` / `list_checkpoints`** — save a safe `.blend` snapshot **copy** before
+  risky edits without changing the open scene. Up to 50 checkpoints are tracked per session.
+  To roll back, open the snapshot `.blend` in Blender (in-session rollback via `open_mainfile`
+  was deliberately avoided because it can hang a live bridge request).
+- **`get_request_history`** — audit recent mutating calls (method, timestamp, ok/error) so agents
+  don't duplicate a batch that partially succeeded. Read-only calls and tokens are excluded.
+- **Visual inspection reference** (`references/visual-inspection.md`) — multi-angle preview loop,
+  defect checklist by category, and fixes for common render problems.
+- **Environment composition reference** (`references/environment-composition.md`) — spatial
+  planning, human-scale anchors, layered building, and room / street / vegetation recipes.
+- **Environment prompt template** (`templates/prompts/environment-scene.md`) — plan → approval →
+  checkpoint → layered build → multi-angle visual inspection → iterate → deliver.
+
+### Changed
+
+- Tool count is now **22**; agent rules (`templates/AGENTS.md`), Claude skill/plugin `SKILL.md`,
+  `references/tool-cookbook.md`, `llms.txt` and `README.md` now teach the plan → approval →
+  checkpoint → multi-angle visual verification workflow.
+- End-to-end suite expanded from 38 to **42** checks.
+
 ## [0.2.0] - 2026-12-26
 
 Project renamed from **Blender Agent Bridge** to **BpyBridge** to avoid name collisions, with

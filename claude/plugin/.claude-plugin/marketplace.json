@@ -8,7 +8,7 @@
     {
       "name": "bpybridge",
       "source": "./bpybridge",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "description": "Drive a live Blender session from Claude Code: model, material, light, render and export 3D scenes through BpyBridge.",
       "keywords": [
         "blender",

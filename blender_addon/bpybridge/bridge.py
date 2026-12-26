@@ -17,6 +17,7 @@ Architecture
 from __future__ import annotations
 
 import atexit
+import collections
 import json
 import os
 import queue
@@ -27,7 +28,7 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 DEFAULT_PORT = 9876
 PORT_SCAN_RANGE = 20
 DEFAULT_TIMEOUT = 120.0
@@ -62,10 +63,16 @@ class _State:
         self.requests_served = 0
         self.last_method = None
         self.last_error = None
+        self.checkpoints = collections.deque(maxlen=50)  # latest-first dicts
+        self.request_history = collections.deque(maxlen=200)
 
 
 _state = _State()
 _jobs = queue.Queue()
+_READ_ONLY_METHODS = frozenset({
+    "ping", "get_scene_info", "get_viewport_screenshot", "list_checkpoints",
+    "get_request_history", "render_multiview",
+})
 
 
 # ---------------------------------------------------------------------------
@@ -99,9 +106,19 @@ def pump():
                 }
             _state.requests_served += 1
             _state.last_method = job.method
-            if not job.response.get("ok"):
+            ok = bool(job.response.get("ok"))
+            error = None
+            if not ok:
                 message = str((job.response.get("error") or {}).get("message", ""))
+                error = message[:200]
                 _state.last_error = f"{job.method}: {message[:300]}"
+            if job.method not in _READ_ONLY_METHODS:
+                _state.request_history.appendleft({
+                    "method": job.method,
+                    "ok": ok,
+                    "timestamp": time.time(),
+                    "error": error,
+                })
             job.done.set()
     except Exception:  # noqa: BLE001
         _state.last_error = traceback.format_exc()

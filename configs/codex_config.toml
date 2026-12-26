@@ -8,5 +8,5 @@ tool_timeout_sec = 900     # renders can take minutes; Codex's default is 60 s
 
 # Optional guardrails for this server only:
 # enabled = true                          # false = temporarily switch the server off
-# disabled_tools = ["run_python"]         # block arbitrary Python, keep the 17 high-level tools
+# disabled_tools = ["run_python"]         # block arbitrary Python, keep the 21 high-level tools
 # enabled_tools = ["get_scene_info", "create_primitive", "modify_object"]   # allow-list instead

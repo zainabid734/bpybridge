@@ -15,16 +15,27 @@
 ## Mandatory workflow
 
 1. **Inspect first** — call `get_scene_info` before any edit. Also `ping` if you need the open file.
-2. **Respect existing work** — if the scene is the user's own file, never delete or overwrite their
+2. **Plan, then get approval for large tasks** — for complete environments or multi-step builds,
+   write a short spatial plan (bounds, coordinate convention, layers, collections) and wait for
+   the user's approval before editing. See `references/environment-composition.md`.
+3. **Checkpoint before risky edits** — call `create_checkpoint(name="before_<task>")` before large
+   batches, deletions, or destructive changes. It saves a `.blend` *copy* without touching the
+   open scene. Use `get_request_history` before retrying a batch so you don't duplicate work.
+4. **Respect existing work** — if the scene is the user's own file, never delete or overwrite their
    objects without permission. Give new objects unique names (`Mug_Body`, `Key_Light`) and use
    collections to group them.
-3. **Build with high-level tools** — `create_primitive`, `create_material`, `assign_material`,
-   `add_modifier`, `add_light`, `create_camera`, `modify_object`. Use `run_python` only for custom
-   `bmesh`, node trees, keyframes, drivers, or batch operations.
-4. **Preview cheaply and LOOK** — `render_image` at 640×400, 16–32 samples, `include_image: true`
-   (or `get_viewport_screenshot` in GUI mode). Never claim a scene looks good without seeing it.
-5. **Iterate in place**, then do the final render at higher resolution/samples.
-6. **Deliver** — `save_blend` and/or `export_scene` with absolute paths, and report those paths.
+5. **Build with high-level tools** — `create_primitive`, `create_material`, `assign_material`,
+   `add_modifier`, `add_light`, `create_camera`, `modify_object`. Use `run_python`
+   only for custom `bmesh`, node trees, keyframes, drivers, or batch operations.
+6. **Preview cheaply and LOOK from multiple angles** — `render_multiview` with
+   `views: ["three_quarter", "front", "top"]`, 640×400, 16 samples, `include_image: true`
+   (or `render_image(include_image=true)` for a single hero angle). Actually inspect every image
+   block: floating objects, intersections, scale, lighting, framing. Never claim a scene looks
+   good without seeing it. See `references/visual-inspection.md`.
+7. **Fix concrete defects, re-preview, then final render** — iterate in place at low cost until the
+   multi-angle checks are clean, then render the hero shot at higher resolution/samples and look
+   at it too.
+8. **Deliver** — `save_blend` and/or `export_scene` with absolute paths, and report those paths.
 
 ## Conventions
 
@@ -38,11 +49,13 @@
 
 ## References (read when needed)
 
-- `<path/to/bpybridge>/references/tool-cookbook.md` — exact JSON shapes for all 18 tools
+- `<path/to/bpybridge>/references/tool-cookbook.md` — exact JSON shapes for all 22 tools
+- `<path/to/bpybridge>/references/visual-inspection.md` — multi-angle feedback loop and defect checklist
+- `<path/to/bpybridge>/references/environment-composition.md` — spatial planning, layering and scale anchors
 - `<path/to/bpybridge>/references/materials-and-lighting.md` — numeric material & lighting recipes
 - `<path/to/bpybridge>/references/live-scene-safety.md` — shared-scene safety checklist
 - `<path/to/bpybridge>/references/blender-compatibility.md` — Blender 3.6 → 5.x and headless gotchas
-- `<path/to/bpybridge>/templates/prompts/` — copy-paste task prompts
+- `<path/to/bpybridge>/templates/prompts/` — copy-paste task prompts (including full environments)
 
 ## Reporting back
 

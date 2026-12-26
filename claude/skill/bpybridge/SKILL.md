@@ -14,14 +14,15 @@ and the user may have their own work open — treat the scene as shared and hand
 Use the `bpybridge` MCP tools when they are available (names: `get_scene_info`, `run_python`,
 `create_primitive`, `modify_object`, `delete_objects`, `create_material`, `assign_material`,
 `add_modifier`, `create_camera`, `add_light`, `set_render_settings`, `render_image`,
-`get_viewport_screenshot`, `export_scene`, `import_scene`, `save_blend`, `select_objects`, `ping`).
+`render_multiview`, `get_viewport_screenshot`, `export_scene`, `import_scene`, `save_blend`,
+`select_objects`, `create_checkpoint`, `list_checkpoints`, `get_request_history`, `ping`).
 
 If no `bpybridge` tools are exposed, use the bundled CLI (this skill's folder is the one containing
 this `SKILL.md`):
 
 ```bash
 python scripts/bpybridge_cli.py check            # connection + scene summary
-python scripts/bpybridge_cli.py tools            # list the 18 tools
+python scripts/bpybridge_cli.py tools            # list the 22 tools
 python scripts/bpybridge_cli.py schema <tool>    # full parameter schema
 python scripts/bpybridge_cli.py scene --detail summary
 python scripts/bpybridge_cli.py call <tool> '{"json": "args"}'
@@ -42,23 +43,35 @@ under 3D Viewport → `N` → **BpyBridge** → "Bridge running"). Do not try to
 2. If the scene is **the user's own work** (many objects, a named file, not the default cube):
    - Never delete or overwrite their objects unless they asked.
    - Give everything you create a clear, unique name (`Mug_Body`, `Key_Light`, …).
-   - Prefer `save_blend` to a **new** file path before large changes; don't save over their file
-     unless they say so.
-3. If the scene is the default startup (Cube, Light, Camera), it's fine to reuse the camera/light
+   - Call `create_checkpoint(name="before_<task>")` before large or destructive edits. It saves a
+     `.blend` **copy** without changing the open file; the user can roll back by opening it.
+   - Don't save over their file unless they say so.
+3. For a **large or multi-step request** (e.g. a full environment), write a short plan — bounds,
+   coordinate convention, layers, collections — and get approval before editing. See
+   `references/environment-composition.md`.
+4. If the scene is the default startup (Cube, Light, Camera), it's fine to reuse the camera/light
    or build fresh, but still prefer adding over deleting.
 
 ## 3. The working loop
 
 ```
-inspect  →  build with high-level tools  →  preview cheaply  →  LOOK at the image  →  fix  →  final render  →  save / export
+inspect → plan / approval → checkpoint → build with high-level tools
+        → cheap multiview preview → LOOK at every image → list defects → fix
+        → re-preview → final render → save / export
 ```
 
-- **Preview cheaply**: `render_image` with `resolution_x: 640, resolution_y: 400, samples: 16–32,
-  include_image: true` (or `get_viewport_screenshot` in a GUI session). Low samples render in seconds.
-- **Actually look**: `include_image: true` puts the picture into your context — check framing, lighting,
-  materials, intersections. Never claim a scene looks good without seeing it.
-- **Iterate in place**: tweak with `modify_object` / `create_material` / `add_modifier`, re-render the
-  preview, and only then do the final `render_image` at higher samples/resolution.
+- **Checkpoint first**: `create_checkpoint` before big batches or deletions; use
+  `get_request_history` before retrying a batch so you don't duplicate a partial run.
+- **Preview cheaply and from several angles**: `render_multiview` with
+  `views: ["three_quarter", "front", "top"]`, `resolution_x: 640, resolution_y: 400,
+  samples: 16, include_image: true` (or `render_image` for a single hero angle,
+  `get_viewport_screenshot` in a GUI session). Low samples render in seconds.
+  `render_multiview` auto-frames the scene and restores the original camera afterwards.
+- **Actually look**: `include_image: true` puts every picture into your context — check framing,
+  lighting, materials, scale, floating or intersecting objects. Write down concrete defects before
+  editing. Never claim a scene looks good without seeing it. See `references/visual-inspection.md`.
+- **Iterate in place**: tweak with `modify_object` / `create_material` / `add_modifier`, re-render
+  the same angles, and only then do the final `render_image` at higher samples/resolution.
 - **Finalize**: `save_blend` (new path or user's path as agreed) and/or `export_scene` when a
   deliverable was asked for. Report the absolute paths of the files you produced.
 
@@ -91,7 +104,7 @@ inspect  →  build with high-level tools  →  preview cheaply  →  LOOK at th
 
 ## 5. When to use `run_python`
 
-The 17 high-level tools cover most modelling; `run_python` is the escape hatch for anything custom.
+The 21 high-level tools cover most modelling; `run_python` is the escape hatch for anything custom.
 Pre-defined globals: `bpy`, `bmesh`, `mathutils`, `Vector`, `Euler`, `Matrix`, `math`, `json`,
 `random`, `os`, `time`. Capture output with `print()`; assign a JSON-serialisable value to
 `result = …` to return structured data. Each call gets a fresh namespace; the scene is the persistent state.
@@ -137,7 +150,9 @@ exported/saved files are (full paths), and anything you noticed but didn't touch
 
 Read these when you need exact parameters or recipes (they sit next to this `SKILL.md`):
 
-- `references/tool-cookbook.md` — copy-paste JSON arguments for all 18 tools
+- `references/tool-cookbook.md` — copy-paste JSON arguments for all 22 tools
+- `references/visual-inspection.md` — multi-angle feedback loop, defect checklist, multiview recipes
+- `references/environment-composition.md` — spatial planning, layers, scale anchors, room/street/vegetation recipes
 - `references/materials-and-lighting.md` — Principled BSDF recipes, 3-point/daylight/neon presets, camera & render settings
 - `references/live-scene-safety.md` — checklist for editing a user's open scene safely
 - `references/blender-compatibility.md` — Blender 3.6 → 5.x, headless limits, discovery/env vars

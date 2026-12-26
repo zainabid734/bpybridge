@@ -8,7 +8,7 @@ run on Blender's main thread via a persistent timer.
 bl_info = {
     "name": "BpyBridge",
     "author": "Zain + WorkBuddy",
-    "version": (0, 2, 0),
+    "version": (0, 3, 0),
     "blender": (3, 6, 0),
     "location": "3D Viewport > Sidebar (N) > BpyBridge",
     "description": "Drive Blender from AI agents (Claude, Codex, Cursor, Antigravity, ...) through the bundled MCP server",

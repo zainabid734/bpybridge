@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "bpybridge",
   "display_name": "BpyBridge",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Control a live Blender session: model, material, light, render and export 3D scenes. Requires Blender to be open with the BpyBridge add-on enabled.",
   "long_description": "Connects Claude to your running Blender window through the BpyBridge add-on. Inspect the scene, create and modify meshes, assign PBR materials, add modifiers, set up cameras and lights, render previews that Claude can see, take viewport screenshots, run custom bpy scripts, and export .blend / .glb / .gltf / .fbx / .obj / .stl files. Everything happens live in the Blender you have open; nothing is uploaded anywhere.",
   "author": {
@@ -92,6 +92,22 @@
     {
       "name": "select_objects",
       "description": "Select objects and/or set the active object (useful before export_scene with selected_only, or to frame something in the viewport)."
+    },
+    {
+      "name": "render_multiview",
+      "description": "Render the current scene from several angles in one call for visual inspection (default: three_quarter, front, top)."
+    },
+    {
+      "name": "create_checkpoint",
+      "description": "Save a .blend snapshot copy of the current scene without changing the open file."
+    },
+    {
+      "name": "list_checkpoints",
+      "description": "List checkpoints created via create_checkpoint in this bridge session, with existence and size."
+    },
+    {
+      "name": "get_request_history",
+      "description": "Return recent mutating requests (method, timestamp, ok/error) for auditing and checkpoint planning."
     },
     {
       "name": "ping",

@@ -12,8 +12,11 @@ scene as shared property. Follow this checklist on every task.
     adding over deleting.
   - **User's own work** (many objects, named file, custom collections): read-only until you
     understand it; never delete or overwrite their objects without explicit permission.
-- [ ] For large or risky edits, suggest `save_blend` to a **new** path first (e.g.
-      `…_backup.blend`). Never save over the user's file unless they asked.
+- [ ] For large or risky edits, call `create_checkpoint(name="before_<task>")` first. It writes a
+      `.blend` **copy** without changing the open scene, so the user can roll back by opening it.
+      Never call `save_blend` over the user's file unless they asked.
+- [ ] For complex tasks (complete environments, large batches), write a short plan and get user
+      approval before editing; see [`environment-composition.md`](environment-composition.md).
 
 ## While building
 
@@ -26,14 +29,19 @@ scene as shared property. Follow this checklist on every task.
       Misspelled names come back with a `"Did you mean"` hint — check it before retrying.
 - [ ] Keep `run_python` scoped: prefer data-API / `bmesh` code over UI-context `bpy.ops.*`
       operators, which can crash Blender 4.0 on heavy meshes. One object at a time.
+- [ ] Before retrying a large batch, call `get_request_history` so you don't duplicate a run
+      that partially succeeded.
 - [ ] Add a `timeout` (seconds) for slow renders, big exports or heavy `run_python` calls
-      (default is 120 s; `render_image` defaults to 600 s in the MCP layer).
+      (default is 120 s; `render_image` and `render_multiview` default to 600 s in the MCP layer).
 
 ## Before declaring done
 
-- [ ] Preview cheaply (`640×400`, 16–32 samples, `include_image=true`), **actually look** at the
-      image, and fix framing / lighting / intersections before the final render.
-- [ ] Final render at higher resolution/samples, then look at that image too.
+- [ ] Preview cheaply from multiple angles with `render_multiview` (`three_quarter`, `front`,
+      `top`; `640×400`, 16 samples, `include_image=true`) or `render_image(include_image=true)`.
+      **Actually look** at every image, list concrete defects, and fix them. See
+      [`visual-inspection.md`](visual-inspection.md).
+- [ ] Final render at higher resolution/samples from the real scene camera, then look at that
+      image too.
 - [ ] If asked for a deliverable, `save_blend` and/or `export_scene` with **absolute paths** and
       report those full paths back to the user.
 - [ ] Report what you created/changed (object names) and anything you noticed but deliberately

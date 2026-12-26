@@ -212,6 +212,7 @@ def main(argv=None):
             "create_material", "assign_material", "add_modifier", "create_camera", "add_light",
             "set_render_settings", "render_image", "get_viewport_screenshot", "export_scene",
             "import_scene", "save_blend", "select_objects", "ping",
+            "render_multiview", "create_checkpoint", "list_checkpoints", "get_request_history",
         }
         assert expected <= names, f"missing: {expected - names}"
         for t in res["tools"]:
@@ -389,6 +390,23 @@ def main(argv=None):
 
     check("render_image(include_image) returns MCP image content", t_render_image_block)
 
+    def t_render_multiview():
+        out = tool("render_multiview", {
+            "views": ["front", "top"], "resolution_x": 96, "resolution_y": 64,
+            "samples": 4, "include_image": True, "filepath": str(work / "multiview"),
+        })
+        assert not out["is_error"], out["text"][:400]
+        data = jdata(out)
+        assert data["count"] == 2 and len(data["views"]) == 2, data
+        assert data["camera_restored"] is True, data
+        assert len(out["images"]) == 2, f"expected 2 image blocks, got {len(out['images'])}"
+        for item in data["views"]:
+            assert "base64" not in item, "base64 should be moved into image blocks"
+            assert Path(item["filepath"]).exists(), item
+        return f"2 angles, {len(out['images'])} image blocks, camera restored"
+
+    check("render_multiview renders several angles with image blocks", t_render_multiview)
+
     def t_screenshot_background():
         out = tool("get_viewport_screenshot", {})
         assert out["is_error"] and "render_image" in out["text"] and "GUI" in out["text"], out["text"][:300]
@@ -483,6 +501,43 @@ def main(argv=None):
         return f"{target.name} ({target.stat().st_size} bytes)"
 
     check("save_blend writes the file", t_save)
+
+    # ---- visual feedback & project safety ---------------------------------
+    def t_create_checkpoint():
+        target = work / "before_delete.blend"
+        data = jdata(tool("create_checkpoint", {"name": "before_delete", "filepath": str(target)}))
+        assert data["name"] == "before_delete", data
+        assert Path(data["filepath"]).resolve() == target.resolve(), data
+        assert target.exists() and target.stat().st_size > 1000, data
+        assert data["size_bytes"] == target.stat().st_size, data
+        assert "copy" in data["note"].lower(), data
+        assert Path(data["current_file"]).resolve() == (work / "e2e_scene.blend").resolve(), data
+        return f"{target.name} ({data['size_bytes']} bytes, open file unchanged)"
+
+    check("create_checkpoint saves a .blend copy", t_create_checkpoint)
+
+    def t_list_checkpoints():
+        data = jdata(tool("list_checkpoints"))
+        assert data["count"] >= 1, data
+        first = data["checkpoints"][0]
+        assert first["name"] == "before_delete" and first["exists"] is True, data
+        assert first["size_bytes"] > 1000, data
+        return f"{data['count']} checkpoint(s), latest exists"
+
+    check("list_checkpoints reports session snapshots", t_list_checkpoints)
+
+    def t_request_history():
+        data = jdata(tool("get_request_history", {"limit": 100}))
+        assert data["count"] >= 10 and data["total_served"] >= data["count"], data
+        methods = {item["method"] for item in data["history"]}
+        assert "create_primitive" in methods, methods
+        assert "render_multiview" not in methods and "ping" not in methods, methods
+        for item in data["history"]:
+            assert set(item) == {"method", "ok", "timestamp", "error"}, item
+            assert isinstance(item["ok"], bool) and isinstance(item["timestamp"], (int, float)), item
+        return f"{data['count']} mutating calls recorded, read-only excluded"
+
+    check("get_request_history audits mutating calls", t_request_history)
 
     # ---- selection / deletion / errors ------------------------------------
     def t_select():

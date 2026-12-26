@@ -1,6 +1,6 @@
 # Tool cookbook
 
-Exact call shapes for all 18 `bpybridge` MCP tools. Use these when you want a reliable starting
+Exact call shapes for all 22 `bpybridge` MCP tools. Use these when you want a reliable starting
 point instead of guessing parameter names. In Claude/Codex the tools are called directly; with the
 CLI fallback the same JSON goes into `python scripts/bpybridge_cli.py call <tool> '<json>'`.
 
@@ -117,6 +117,17 @@ Other knobs: `alpha`, `sheen`, `specular`. Then assign:
 {"max_size": 1024, "filepath": "C:/tmp/viewport.png"}
 ```
 
+```json
+// render_multiview — several angles in one call; returns one image block per view
+{"views": ["three_quarter", "front", "top"], "resolution_x": 640, "resolution_y": 400,
+ "samples": 16, "engine": "CYCLES", "include_image": true, "filepath": "C:/tmp/preview"}
+// angles: three_quarter | front | back | right | left | top | bottom
+// optional: "target": [0, 0, 1], "distance": 6
+```
+
+The temporary inspection camera is deleted and the original camera + render settings are restored.
+See [`visual-inspection.md`](visual-inspection.md) for the defect → fix loop.
+
 ## 6. Deliverables
 
 ```json
@@ -158,3 +169,26 @@ but prefer the high-level tools when they cover the job.
 {"names": ["HeroSphere"], "active": "HeroSphere"}
 {"deselect_all": true}
 ```
+
+## 9. Project safety & audit
+
+```json
+// create_checkpoint — saves a .blend COPY; the open scene is unchanged
+{"name": "before_destructive_edit"}
+{"name": "before_scatter", "filepath": "C:/output/checkpoints/before_scatter.blend"}
+```
+
+```json
+// list_checkpoints — snapshots created in this bridge session (max 50 kept in memory)
+{"limit": 20}
+```
+
+```json
+// get_request_history — recent mutating calls (method, ok, timestamp, error); read-only calls excluded
+{"limit": 25}
+```
+
+Checkpoints are safe `.blend` copies made with `save_as_mainfile(copy=True)`. They do **not**
+change the file open in Blender and do **not** perform an in-session rollback: to restore one,
+open the `.blend` file in Blender. Use `get_request_history` before retrying a large batch so you
+don't duplicate work that partially succeeded.

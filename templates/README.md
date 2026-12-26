@@ -11,10 +11,13 @@ Ready-to-use resources so AI agents drive BpyBridge reliably instead of improvis
 | [`prompts/material-lighting-study.md`](prompts/material-lighting-study.md) | Comparing material / lighting looks side by side |
 | [`prompts/turntable-animation.md`](prompts/turntable-animation.md) | Rotating showcase animation via `run_python` |
 | [`prompts/export-deliverable.md`](prompts/export-deliverable.md) | Clean-up + save `.blend` + export in multiple formats |
+| [`prompts/environment-scene.md`](prompts/environment-scene.md) | Full environment: plan → approval → checkpoint → layered build → multi-angle visual inspection |
 
 Deeper technical details live in [`../references/`](../references/):
 
-- [`tool-cookbook.md`](../references/tool-cookbook.md) — exact JSON arguments for all 18 tools
+- [`tool-cookbook.md`](../references/tool-cookbook.md) — exact JSON arguments for all 22 tools
+- [`visual-inspection.md`](../references/visual-inspection.md) — multi-angle feedback loop and defect checklist
+- [`environment-composition.md`](../references/environment-composition.md) — spatial planning, layering and scale anchors
 - [`materials-and-lighting.md`](../references/materials-and-lighting.md) — numeric material & lighting recipes
 - [`live-scene-safety.md`](../references/live-scene-safety.md) — shared-scene safety checklist
 - [`blender-compatibility.md`](../references/blender-compatibility.md) — Blender 3.6 → 5.x gotchas
