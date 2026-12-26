@@ -19,6 +19,7 @@ You keep working in Blender; the agent connects over MCP and everything stays on
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
 - [FAQ](#faq)
+- [Made with BpyBridge](#made-with-bpybridge)
 - [How it works](#how-it-works)
 - [Connect your agent](#connect-your-agent)
 - [Claude-native packages](#claude-native-packages)
@@ -126,6 +127,21 @@ Run `python scripts/install_addon.py` (it disables the old add-on automatically 
 `9876` conflicts), then `python scripts/install_mcp.py --client all`, and fully restart your agents.
 The new MCP alias is `bpybridge`; the server still reads the legacy discovery file and env vars as
 fallbacks during migration.
+
+## Made with BpyBridge
+
+These renders were made by **Codex (`gpt-6-luna`)** driving a live Blender session through BpyBridge — no manual modelling or clicks. The first two are *initial blocking passes* from very short prompts; the third is a refined pass using the `v0.4.0` quality tools (`build_material`, `scatter_objects`, `set_atmosphere`, `validate_scene`, `render_multiview`).
+
+| Abandoned bedroom | Abandoned village street |
+|---|---|
+| ![Abandoned bedroom](gallery/abandoned-bedroom.png) | ![Abandoned village street](gallery/abandoned-village-street.png) |
+| Initial pass from a short environment prompt. | Initial pass from: *"Create a completely different environment, such as an abandoned village street."* |
+
+### Refined medieval European village
+
+![Detailed medieval village street](gallery/medieval-village-refined.png)
+
+*Detailed follow-up pass — varied timber/stone architecture, tiled roofs, lanterns, market props, fountain and gatehouse, refined via multi-angle visual inspection.*
 
 ## How it works
 

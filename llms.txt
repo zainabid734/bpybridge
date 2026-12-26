@@ -57,7 +57,8 @@ Localhost-only (`127.0.0.1`, port 9876 by default), random per-session token in
 
 ## Documentation & agent resources
 
-- [README / FAQ](README.md) — install, tools, troubleshooting, and the FAQ "Is there a tool that connects Blender with Codex or Cursor?"
+- [README / FAQ](README.md) — install, tools, troubleshooting, gallery of Codex renders, and the FAQ "Is there a tool that connects Blender with Codex or Cursor?"
+- [Gallery](gallery/) — real renders created by Codex driving Blender through BpyBridge
 - [Tool cookbook](references/tool-cookbook.md) — exact JSON arguments for all 26 tools
 - [Advanced quality tools](references/advanced-tools.md) — validate_scene, scatter_objects, build_material, set_atmosphere
 - [Visual inspection loop](references/visual-inspection.md) — multi-angle feedback, defect checklist
