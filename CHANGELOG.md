@@ -6,6 +6,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+High-leverage quality tools for taking a blocking pass to a finished render (22 → 26 tools).
+
+### Added
+
+- **`validate_scene`** — read-only audit for floating objects, significant bounding-box
+  intersections, missing materials, degenerate scale and leftover temp objects, with concrete
+  fix hints.
+- **`scatter_objects`** — seeded procedural placement of an existing mesh or a primitive type,
+  with raycast surface snapping, minimum XY spacing, rotation/scale jitter and linked mesh
+  instances.
+- **`build_material`** — procedural weathered Principled BSDF shaders from 11 presets (plaster,
+  cracked plaster, weathered wood, rusty metal, asphalt, concrete, brick, fabric, foliage,
+  dirty glass, puddle), with overrides and optional assignment.
+- **`set_atmosphere`** — six mood presets (`dusk`, `overcast`, `daylight`, `golden_hour`,
+  `neon_night`, `abandoned`) applying world colour/strength, a dedicated `BpyBridgeAtmosSun`,
+  optional distance haze and exposure in one call.
+- **`references/advanced-tools.md`** — preset tables, exact JSON recipes and a combined workflow.
+
+### Changed
+
+- Tool count is now **26**; `templates/AGENTS.md`, both `SKILL.md` copies, `tool-cookbook.md`,
+  `llms.txt`, `README.md` and `templates/README.md` document the new tools.
+- End-to-end suite expanded from 42 to **47** checks.
+
 ## [0.3.0] - 2026-12-26
 
 Visual feedback loop and project safety, based on community feedback about professional 3D workflows.

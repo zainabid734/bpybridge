@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "bpybridge",
   "display_name": "BpyBridge",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Control a live Blender session: model, material, light, render and export 3D scenes. Requires Blender to be open with the BpyBridge add-on enabled.",
   "long_description": "Connects Claude to your running Blender window through the BpyBridge add-on. Inspect the scene, create and modify meshes, assign PBR materials, add modifiers, set up cameras and lights, render previews that Claude can see, take viewport screenshots, run custom bpy scripts, and export .blend / .glb / .gltf / .fbx / .obj / .stl files. Everything happens live in the Blender you have open; nothing is uploaded anywhere.",
   "author": {
@@ -108,6 +108,22 @@
     {
       "name": "get_request_history",
       "description": "Return recent mutating requests (method, timestamp, ok/error) for auditing and checkpoint planning."
+    },
+    {
+      "name": "validate_scene",
+      "description": "Audit visible meshes for floating objects, significant bounding-box intersections, missing materials, degenerate scale and leftover temp objects."
+    },
+    {
+      "name": "scatter_objects",
+      "description": "Seeded procedural scatter of an existing mesh object or a primitive type, with optional raycast snapping onto a target surface, minimum XY spacing, rotation/scale jitter and linked mesh instances."
+    },
+    {
+      "name": "build_material",
+      "description": "Create a procedural weathered Principled BSDF material from a named preset with noise-driven colour, roughness and bump variation (brick and cracked plaster include dedicated patterns)."
+    },
+    {
+      "name": "set_atmosphere",
+      "description": "Apply a complete mood preset in one call: world colour/strength, a dedicated sun light, optional distance haze (world volume scatter) and colour-management exposure."
     },
     {
       "name": "ping",

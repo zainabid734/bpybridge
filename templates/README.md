@@ -15,7 +15,8 @@ Ready-to-use resources so AI agents drive BpyBridge reliably instead of improvis
 
 Deeper technical details live in [`../references/`](../references/):
 
-- [`tool-cookbook.md`](../references/tool-cookbook.md) — exact JSON arguments for all 22 tools
+- [`tool-cookbook.md`](../references/tool-cookbook.md) — exact JSON arguments for all 26 tools
+- [`advanced-tools.md`](../references/advanced-tools.md) — validation, scatter, procedural materials, atmosphere presets
 - [`visual-inspection.md`](../references/visual-inspection.md) — multi-angle feedback loop and defect checklist
 - [`environment-composition.md`](../references/environment-composition.md) — spatial planning, layering and scale anchors
 - [`materials-and-lighting.md`](../references/materials-and-lighting.md) — numeric material & lighting recipes

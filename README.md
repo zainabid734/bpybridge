@@ -68,14 +68,14 @@ To verify the connection at any time:
 
 ```bash
 python mcp_server/bpybridge_mcp_server.py --check
-# [OK] Connected to Blender 4.0.2 via bridge 0.3.0
+# [OK] Connected to Blender 4.0.2 via bridge 0.4.0
 #      file: (unsaved) | scene: Scene | objects: 3 | engine: BLENDER_EEVEE
 ```
 
 <details>
 <summary>Manual add-on install, preferences & sidebar</summary>
 
-Build the zip with `python scripts/build_addon.py`, then in Blender go to **Edit → Preferences → Add-ons → Install…** and pick `dist/bpybridge-0.3.0.zip`. Enable **BpyBridge**. Blender 4.2+ may label it a "legacy add-on" — it works fine.
+Build the zip with `python scripts/build_addon.py`, then in Blender go to **Edit → Preferences → Add-ons → Install…** and pick `dist/bpybridge-0.4.0.zip`. Enable **BpyBridge**. Blender 4.2+ may label it a "legacy add-on" — it works fine.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -95,9 +95,10 @@ The **BpyBridge** sidebar tab shows status, port, request counter, last tool, la
 
 **Yes — BpyBridge.** It is an open-source MCP bridge that connects a live Blender window to
 **Codex**, **Cursor**, **Claude Desktop**, **Claude Code**, **Antigravity** and any other MCP client.
-It exposes 22 tools (scene inspection, primitives, materials, modifiers, cameras/lights, single
-and multi-angle rendering with inline images, viewport screenshots, checkpoints & request history,
-export/import, save, `run_python`) over a localhost-only JSON-RPC bridge with a per-session token.
+It exposes 26 tools (scene inspection, primitives, procedural materials, scattering, modifiers,
+cameras/lights, atmosphere presets, single and multi-angle rendering with inline images, viewport
+screenshots, scene validation, checkpoints & request history, export/import, save, `run_python`)
+over a localhost-only JSON-RPC bridge with a per-session token.
 
 To connect Codex or Cursor:
 
@@ -112,7 +113,7 @@ server that lets Claude, Codex, Cursor and other MCP agents drive a live Blender
 
 ### Does it work with Blender 4.x or 5.x?
 
-Yes — Blender 3.6+ is supported, and CI runs the full 42-check end-to-end suite on **4.0.2, 4.2.3, 4.5.0 and 5.0.1**.
+Yes — Blender 3.6+ is supported, and CI runs the full 47-check end-to-end suite on **4.0.2, 4.2.3, 4.5.0 and 5.0.1**.
 
 ### Does it upload my scene or need internet?
 
@@ -176,7 +177,7 @@ Prefer a single installable package instead of editing MCP config? All three are
 
 | Format | File | Best for |
 |---|---|---|
-| **Desktop extension (`.mcpb`)** | [`bpybridge.mcpb`](dist/bpybridge.mcpb) | Claude Desktop — 22 native tools on every chat |
+| **Desktop extension (`.mcpb`)** | [`bpybridge.mcpb`](dist/bpybridge.mcpb) | Claude Desktop — 26 native tools on every chat |
 | **Claude Code plugin** | [`bpybridge-claude-code-plugin.zip`](dist/bpybridge-claude-code-plugin.zip) · [`claude/plugin/`](claude/plugin/) | Claude Code (including the Code tab in Desktop) |
 | **Skill zip** | [`bpybridge-skill.zip`](dist/bpybridge-skill.zip) | Uploading a skill zip to Claude Desktop / Claude Code |
 
@@ -207,7 +208,7 @@ Sources: `claude/skill/bpybridge/` (shared skill + CLI), `claude/plugin/` (marke
 
 ## Tools
 
-22 tools are exposed to the agent:
+26 tools are exposed to the agent:
 
 | Tool | What it does |
 |---|---|
@@ -228,6 +229,10 @@ Sources: `claude/skill/bpybridge/` (shared skill + CLI), `claude/plugin/` (marke
 | `create_checkpoint` | Save a `.blend` snapshot **copy** before risky edits — the open scene is unchanged |
 | `list_checkpoints` | List checkpoints created in this bridge session (up to 50) with existence and size |
 | `get_request_history` | Recent mutating calls (method, ok, timestamp, error) for auditing before retries; never includes tokens |
+| `validate_scene` | Read-only audit for floating objects, intersections, missing materials, degenerate scale and temp objects |
+| `scatter_objects` | Seeded procedural scatter with raycast surface snapping, spacing, jitter and linked instances |
+| `build_material` | Procedural weathered shaders from 11 presets (plaster, brick, wood, rust, asphalt, glass, …) |
+| `set_atmosphere` | Mood presets: world, dedicated sun, distance haze and exposure in one call |
 | `export_scene` | glb, gltf, fbx, obj, stl — whole scene or selection |
 | `import_scene` | glb, gltf, fbx, obj, stl |
 | `save_blend` | Save As or save in place |
@@ -238,15 +243,16 @@ Sources: `claude/skill/bpybridge/` (shared skill + CLI), `claude/plugin/` (marke
 
 ## Prompt templates & agent references
 
-Rather than adding more tools for every task, BpyBridge ships **templates and references** that
-help agents use the 22 tools correctly and safely — plan before big builds, inspect visually from
-multiple angles, and checkpoint before risky edits:
+BpyBridge ships **templates and references** that help agents use all 26 tools correctly and
+safely — plan before big builds, inspect visually from multiple angles, and checkpoint before
+risky edits:
 
 | Resource | What it gives agents |
 |---|---|
 | [`templates/AGENTS.md`](templates/AGENTS.md) | Drop-in rules file for Codex (`AGENTS.md`), Claude Code (`CLAUDE.md`), Cursor (`.cursorrules`), etc. |
 | [`templates/prompts/`](templates/prompts/) | 7 copy-paste task prompts: product shot, low-poly asset, safe scene edit, material/lighting study, turntable animation, export deliverable, **complete environment** |
-| [`references/tool-cookbook.md`](references/tool-cookbook.md) | Exact JSON arguments for all 22 tools |
+| [`references/tool-cookbook.md`](references/tool-cookbook.md) | Exact JSON arguments for all 26 tools |
+| [`references/advanced-tools.md`](references/advanced-tools.md) | Presets and recipes for validation, scatter, procedural materials and atmosphere |
 | [`references/visual-inspection.md`](references/visual-inspection.md) | Multi-angle feedback loop: cheap preview → LOOK → list defects → fix → re-preview |
 | [`references/environment-composition.md`](references/environment-composition.md) | Spatial planning, scale anchors, layered builds for rooms / streets / landscapes |
 | [`references/materials-and-lighting.md`](references/materials-and-lighting.md) | Principled BSDF recipes, 3-point / daylight / neon presets, camera & render settings |
@@ -317,13 +323,13 @@ bpybridge/
 ```
 
 ```bash
-python tests/e2e_test.py                  # 42 checks against real Blender (headless, isolated profile)
+python tests/e2e_test.py                  # 47 checks against real Blender (headless, isolated profile)
 python examples/demo_scene.py             # build the demo scene in your open Blender session
 python scripts/build_addon.py             # rebuild dist/bpybridge-0.2.0.zip
 python scripts/build_claude_bundles.py    # rebuild the Claude .mcpb / skill zip / plugin zip
 ```
 
-The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 22 tools, Cycles render (single and multi-angle image blocks), glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints & request history, `run_python` error paths, token rejection, and malformed requests.
+The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 26 tools, Cycles render (single and multi-angle image blocks), glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints & request history, scene validation, seeded scatter, procedural materials, atmosphere presets, `run_python` error paths, token rejection, and malformed requests.
 
 **Adding a tool** takes three edits: a `@handler("name")` function in `ops.py`, a schema entry in `TOOLS` in `bpybridge_mcp_server.py`, and a test step in `tests/e2e_test.py`.
 

@@ -1,6 +1,6 @@
 # Tool cookbook
 
-Exact call shapes for all 22 `bpybridge` MCP tools. Use these when you want a reliable starting
+Exact call shapes for all 26 `bpybridge` MCP tools. Use these when you want a reliable starting
 point instead of guessing parameter names. In Claude/Codex the tools are called directly; with the
 CLI fallback the same JSON goes into `python scripts/bpybridge_cli.py call <tool> '<json>'`.
 
@@ -192,3 +192,33 @@ Checkpoints are safe `.blend` copies made with `save_as_mainfile(copy=True)`. Th
 change the file open in Blender and do **not** perform an in-session rollback: to restore one,
 open the `.blend` file in Blender. Use `get_request_history` before retrying a large batch so you
 don't duplicate work that partially succeeded.
+
+## 10. Advanced quality tools
+
+```json
+// validate_scene — read-only audit for floating / intersecting / unmaterialed meshes
+{"ground_tolerance": 0.05, "include_bounds": false}
+```
+
+```json
+// scatter_objects — seeded placement with surface snapping and shared mesh instances
+{"source": "PebbleMesh", "count": 40, "seed": 42, "surface": "Road",
+ "area": [-5, 5, -12, 12], "min_distance": 0.35, "z_offset": 0.05,
+ "collection": "Env_Props"}
+// 'source' can also be a primitive: cube | sphere | ico_sphere | cylinder | cone | plane | torus | monkey
+```
+
+```json
+// build_material — procedural weathered presets (plaster, cracked_plaster, weathered_wood,
+// rusty_metal, asphalt, concrete, brick, fabric, foliage, dirty_glass, puddle)
+{"name": "Mat_CrackedWall", "preset": "cracked_plaster", "dirt": 0.5,
+ "bump": 0.3, "assign_to": ["Wall_North", "Wall_South"]}
+```
+
+```json
+// set_atmosphere — mood presets: dusk | overcast | daylight | golden_hour | neon_night | abandoned
+{"preset": "abandoned", "fog_density": 0.012, "exposure": -0.2}
+// pass "create_fog": false or "fog_density": 0 to remove haze
+```
+
+Full preset tables, parameters and workflow: [`advanced-tools.md`](advanced-tools.md).

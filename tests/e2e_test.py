@@ -213,6 +213,7 @@ def main(argv=None):
             "set_render_settings", "render_image", "get_viewport_screenshot", "export_scene",
             "import_scene", "save_blend", "select_objects", "ping",
             "render_multiview", "create_checkpoint", "list_checkpoints", "get_request_history",
+            "validate_scene", "scatter_objects", "build_material", "set_atmosphere",
         }
         assert expected <= names, f"missing: {expected - names}"
         for t in res["tools"]:
@@ -538,6 +539,77 @@ def main(argv=None):
         return f"{data['count']} mutating calls recorded, read-only excluded"
 
     check("get_request_history audits mutating calls", t_request_history)
+
+    # ---- quality tools ----------------------------------------------------
+    def t_validate_scene():
+        data = jdata(tool("validate_scene", {"include_bounds": False}))
+        assert data["checked_objects"] >= 3 and data["ground_z"] is not None, data
+        assert isinstance(data["issues"], list) and isinstance(data["ok_to_render"], bool), data
+        for issue in data["issues"]:
+            assert "type" in issue and "hint" in issue, issue
+        return f"{data['checked_objects']} meshes, {data['issue_count']} issues"
+
+    check("validate_scene audits visible meshes", t_validate_scene)
+
+    def t_validate_floating():
+        jdata(tool("create_primitive", {"type": "cube", "name": "FloatingProbe",
+                                        "location": [8, 8, 2.5], "size": 0.4}))
+        data = jdata(tool("validate_scene"))
+        hits = [i for i in data["issues"] if i["type"] == "floating" and i["object"] == "FloatingProbe"]
+        assert hits and hits[0]["gap"] > 1.0, data["issues"][:10]
+        jdata(tool("delete_objects", {"names": ["FloatingProbe"]}))
+        return f"floating object flagged, gap {hits[0]['gap']} m"
+
+    check("validate_scene detects floating objects", t_validate_floating)
+
+    def t_scatter_objects():
+        jdata(tool("create_primitive", {"type": "plane", "name": "ScatterGround", "size": 20}))
+        data = jdata(tool("scatter_objects", {
+            "source": "ico_sphere", "count": 6, "seed": 7, "surface": "ScatterGround",
+            "area": [-4, 4, -4, 4], "min_distance": 1.0,
+            "name_prefix": "Pebble_", "scale_min": 0.2, "scale_max": 0.4,
+        }))
+        assert data["count"] == 6 and len(data["objects"]) == 6, data
+        assert all(abs(p[2]) < 0.001 for p in data["positions"]), data["positions"]
+        again = jdata(tool("scatter_objects", {
+            "source": "ico_sphere", "count": 2, "seed": 7, "surface": "ScatterGround",
+            "area": [-4, 4, -4, 4], "min_distance": 1.0,
+        }))
+        assert again["positions"][0] == data["positions"][0], (again["positions"][0], data["positions"][0])
+        jdata(tool("delete_objects", {"names": data["objects"] + again["objects"] + ["ScatterGround"]}))
+        return "6 surface-snapped seeded instances, deterministic"
+
+    check("scatter_objects places seeded surface-snapped instances", t_scatter_objects)
+
+    def t_build_material():
+        data = jdata(tool("build_material", {
+            "name": "Mat_WeatheredWood", "preset": "weathered_wood",
+            "noise_scale": 12, "dirt": 0.4, "assign_to": "TestCube",
+        }))
+        assert data["preset"] == "weathered_wood" and data["node_count"] >= 8, data
+        assert data["assigned"] == ["TestCube"], data
+        info = jdata(tool("get_scene_info", {"detail": "full"}))
+        cube = next(o for o in info["objects"] if o["name"] == "TestCube")
+        assert "Mat_WeatheredWood" in cube["materials"], cube
+        for preset in ("brick", "cracked_plaster"):
+            assert jdata(tool("build_material", {"name": f"Mat_{preset}", "preset": preset}))["use_nodes"]
+        return f"{data['node_count']} shader nodes, 3 presets built"
+
+    check("build_material creates procedural presets and assigns", t_build_material)
+
+    def t_set_atmosphere():
+        data = jdata(tool("set_atmosphere", {"preset": "abandoned", "fog_density": 0.01, "exposure": -0.2}))
+        assert data["preset"] == "abandoned" and data["sun"]["name"] == "BpyBridgeAtmosSun", data
+        assert data["fog"]["enabled"] is True and data["fog"]["density"] == 0.01, data
+        assert data["exposure"] == -0.2, data
+        again = jdata(tool("set_atmosphere", {"preset": "dusk", "create_fog": False}))
+        assert again["preset"] == "dusk" and again["fog"]["enabled"] is False, again
+        info = jdata(tool("get_scene_info", {"detail": "full"}))
+        suns = [o for o in info["objects"] if o["name"] == "BpyBridgeAtmosSun"]
+        assert len(suns) == 1, "duplicate atmosphere sun created"
+        return "abandoned + dusk presets, single sun, haze toggled off"
+
+    check("set_atmosphere applies mood presets and haze", t_set_atmosphere)
 
     # ---- selection / deletion / errors ------------------------------------
     def t_select():

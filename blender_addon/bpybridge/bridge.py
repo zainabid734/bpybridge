@@ -28,7 +28,7 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 DEFAULT_PORT = 9876
 PORT_SCAN_RANGE = 20
 DEFAULT_TIMEOUT = 120.0
@@ -71,7 +71,7 @@ _state = _State()
 _jobs = queue.Queue()
 _READ_ONLY_METHODS = frozenset({
     "ping", "get_scene_info", "get_viewport_screenshot", "list_checkpoints",
-    "get_request_history", "render_multiview",
+    "get_request_history", "render_multiview", "validate_scene",
 })
 
 

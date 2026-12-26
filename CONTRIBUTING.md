@@ -37,10 +37,10 @@ python tests/e2e_test.py --blender "/path/to/blender"
 
 The end-to-end suite launches Blender headless with `--factory-startup` and a throw-away
 `BLENDER_USER_SCRIPTS` folder, so your real Blender setup is never touched. It then drives the MCP
-server over stdio and checks the handshake, all 22 tools, Cycles renders (single and multi-angle),
+server over stdio and checks the handshake, all 26 tools, Cycles renders (single and multi-angle),
 image blocks, glb/obj/fbx/stl export + import, `.blend` save, checkpoints and request history,
-`run_python` error paths, token rejection and malformed HTTP requests. A full run takes well under
-a minute.
+scene validation, seeded scatter, procedural materials, atmosphere presets, `run_python` error
+paths, token rejection and malformed HTTP requests. A full run takes well under a minute.
 
 CI runs the same suite on Ubuntu with Blender 4.0.2, 4.2.3, 4.5.0 and 5.0.1 (see
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)).

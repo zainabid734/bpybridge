@@ -1416,3 +1416,539 @@ def op_get_request_history(limit=25):
         "total_served": bridge._state.requests_served,
         "history": items,
     }
+
+
+# ---------------------------------------------------------------------------
+# High-leverage quality tools (0.4.0)
+# ---------------------------------------------------------------------------
+
+def _world_bounds(ob):
+    """World-space (min, max) Vector pair for an object's local bounding box."""
+    corners = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
+    return (
+        Vector((min(p.x for p in corners), min(p.y for p in corners), min(p.z for p in corners))),
+        Vector((max(p.x for p in corners), max(p.y for p in corners), max(p.z for p in corners))),
+    )
+
+
+def _is_large_surface(bmin, bmax, threshold=8.0):
+    """True for floors / roads / ceilings whose XY footprint dominates the scene."""
+    return (bmax.x - bmin.x) * (bmax.y - bmin.y) >= threshold
+
+
+@handler("validate_scene")
+def op_validate_scene(max_objects=300, ground_tolerance=0.05, intersection_tolerance=0.02,
+                      include_bounds=False):
+    """Audit visible meshes for floating objects, intersections, missing materials and debris."""
+    max_objects = max(1, min(int(max_objects), 1000))
+    gtol = max(0.0, float(ground_tolerance))
+    itol = max(0.001, float(intersection_tolerance))
+    objs = [o for o in _scene().objects if o.type == "MESH" and not o.hide_render and o.data is not None][:max_objects]
+    bounds = {}
+    for ob in objs:
+        try:
+            bounds[ob.name] = _world_bounds(ob)
+        except Exception:  # noqa: BLE001
+            continue
+    if not bounds:
+        return {
+            "checked_objects": 0, "ground_z": None, "issue_count": 0,
+            "summary": {"floating": 0, "intersections": 0, "missing_material": 0,
+                        "degenerate_scale": 0, "temp_object": 0},
+            "issues": [], "ok_to_render": True,
+        }
+    ground_z = min(b[0].z for b in bounds.values())
+    issues = []
+    counts = {"floating": 0, "intersections": 0, "missing_material": 0,
+              "degenerate_scale": 0, "temp_object": 0}
+
+    # 1. Floating objects: bottom clearly above ground/support with nothing underneath.
+    for ob in objs:
+        bmin, bmax = bounds.get(ob.name)
+        if bmin is None:
+            continue
+        footprint = (bmax.x - bmin.x) * (bmax.y - bmin.y)
+        if _is_large_surface(bmin, bmax) or footprint > 6.0:
+            continue
+        bottom = bmin.z
+        if bottom <= ground_z + gtol or bottom > ground_z + 4.0:
+            continue
+        supported = False
+        best_top = ground_z
+        for other in objs:
+            if other.name == ob.name:
+                continue
+            omin, omax = bounds.get(other.name, (None, None))
+            if omin is None:
+                continue
+            # XY overlap with candidate support?
+            if min(bmax.x, omax.x) - max(bmin.x, omin.x) <= 0:
+                continue
+            if min(bmax.y, omax.y) - max(bmin.y, omin.y) <= 0:
+                continue
+            if omax.z <= bottom + gtol and omax.z >= best_top:
+                best_top = omax.z
+            if omin.z - gtol <= bottom <= omax.z + gtol:
+                supported = True
+                break
+        if not supported and bottom - best_top > gtol:
+            counts["floating"] += 1
+            issues.append({
+                "type": "floating", "object": ob.name, "severity": "warning",
+                "bottom_z": round(float(bottom), 4), "support_z": round(float(best_top), 4),
+                "gap": round(float(bottom - best_top), 4),
+                "hint": f"Lower '{ob.name}' by {round(bottom - best_top, 4)} m or add a supporting surface.",
+            })
+
+    # 2. Significant AABB intersections between non-shell objects.
+    names = [o.name for o in objs if o.name in bounds]
+    for i, na in enumerate(names):
+        amin, amax = bounds[na]
+        large_a = _is_large_surface(amin, amax)
+        avol = max(1e-9, (amax.x - amin.x) * (amax.y - amin.y) * (amax.z - amin.z))
+        for nb in names[i + 1:]:
+            bmin, bmax = bounds[nb]
+            if large_a and _is_large_surface(bmin, bmax):
+                continue
+            ox = min(amax.x, bmax.x) - max(amin.x, bmin.x)
+            oy = min(amax.y, bmax.y) - max(amin.y, bmin.y)
+            oz = min(amax.z, bmax.z) - max(amin.z, bmin.z)
+            if ox <= itol or oy <= itol or oz <= itol:
+                continue
+            bvol = max(1e-9, (bmax.x - bmin.x) * (bmax.y - bmin.y) * (bmax.z - bmin.z))
+            overlap = ox * oy * oz
+            pct = overlap / min(avol, bvol) * 100.0
+            if pct < 5.0:
+                continue
+            counts["intersections"] += 1
+            issues.append({
+                "type": "intersections", "objects": [na, nb], "severity": "warning",
+                "overlap_pct": round(float(min(pct, 100.0)), 1),
+                "hint": f"'{na}' and '{nb}' bounding boxes overlap by {round(min(pct, 100.0), 1)}%; "
+                        "check for clipping (e.g. sheets through blankets, props through walls).",
+            })
+
+    # 3. Missing materials, degenerate scale, leftover temp objects.
+    temp_tokens = ("bpybridgeinspect", "tmp", "temp", "_debug")
+    for ob in objs:
+        if ob.name in bounds and not ob.material_slots:
+            counts["missing_material"] += 1
+            issues.append({"type": "missing_material", "object": ob.name, "severity": "info",
+                           "hint": f"Assign a material to '{ob.name}' or give it a named placeholder."})
+        if any(abs(float(v)) < 1e-4 for v in ob.scale):
+            counts["degenerate_scale"] += 1
+            issues.append({"type": "degenerate_scale", "object": ob.name, "severity": "warning",
+                           "hint": f"'{ob.name}' has a near-zero scale axis; reset it to avoid render artefacts."})
+        low = ob.name.lower()
+        if any(tok in low for tok in temp_tokens):
+            counts["temp_object"] += 1
+            issues.append({"type": "temp_object", "object": ob.name, "severity": "info",
+                           "hint": f"'{ob.name}' looks like a temporary/debug object; delete before delivery."})
+
+    issues = issues[:60]
+    out = {
+        "checked_objects": len(objs),
+        "ground_z": round(float(ground_z), 4),
+        "issue_count": len(issues),
+        "summary": counts,
+        "issues": issues,
+        "ok_to_render": counts["floating"] == 0 and counts["intersections"] == 0 and counts["degenerate_scale"] == 0,
+        "hint": "Bounding-box checks are approximate; confirm findings with render_multiview(include_image=true).",
+    }
+    if include_bounds:
+        out["bounds"] = {name: [_r(b[0]), _r(b[1])] for name, b in bounds.items()}
+    return out
+
+
+@handler("scatter_objects")
+def op_scatter_objects(
+    source, count=10, seed=42, area=None, surface=None, min_distance=0.0, z_offset=0.0,
+    rotation_jitter=15.0, scale_min=0.85, scale_max=1.15, name_prefix=None,
+    collection=None, material=None, instance=True,
+):
+    """Seeded procedural scatter with surface snapping, spacing and linked instances."""
+    count = max(1, min(int(count), 300))
+    rng = random.Random(seed)
+    if area is None:
+        xmin, xmax, ymin, ymax = -5.0, 5.0, -5.0, 5.0
+    elif isinstance(area, dict):
+        xr = area.get("x", [-5.0, 5.0])
+        yr = area.get("y", [-5.0, 5.0])
+        xmin, xmax = float(xr[0]), float(xr[1])
+        ymin, ymax = float(yr[0]), float(yr[1])
+    elif isinstance(area, (list, tuple)) and len(area) == 4:
+        xmin, xmax, ymin, ymax = [float(v) for v in area]
+    else:
+        raise OpError("'area' must be [xmin, xmax, ymin, ymax] or {'x': [..], 'y': [..]}.")
+    if xmax <= xmin or ymax <= ymin:
+        raise OpError("'area' must have max > min on both X and Y.")
+    smin, smax = float(scale_min), float(scale_max)
+    if smin <= 0 or smax < smin:
+        raise OpError("'scale_min'/'scale_max' must satisfy 0 < scale_min <= scale_max.")
+    rj = max(0.0, float(rotation_jitter))
+    md = max(0.0, float(min_distance))
+
+    # Template: either an existing object or a primitive kind to create once.
+    src = str(source).strip()
+    template = bpy.data.objects.get(src)
+    created_template = False
+    if template is None:
+        kind = src.lower()
+        if kind not in _PRIMITIVE_OPS:
+            raise OpError(f"Source '{source}' is neither an existing object nor a primitive type "
+                          f"({', '.join(sorted(_PRIMITIVE_OPS))}).")
+        _ensure_object_mode()
+        before = {o.name for o in bpy.data.objects}
+        getattr(bpy.ops.mesh, _PRIMITIVE_OPS[kind][0])()
+        fresh = [o for o in bpy.data.objects if o.name not in before]
+        if not fresh:
+            raise OpError("Could not create the scatter template primitive.")
+        template = fresh[0]
+        created_template = True
+        if material is not None:
+            _apply_material_spec(template, material)
+        if collection:
+            _move_to_collection(template, collection)
+    elif material is not None:
+        # Don't mutate the user's source object's material; clone its data first.
+        if template.data is not None and hasattr(template.data, "copy"):
+            template = template.copy()
+            template.data = template.data.copy()
+            template.name = f"_{template.name}_scatter_src"
+            _scene().collection.objects.link(template)
+            created_template = True
+            _apply_material_spec(template, material)
+            if collection:
+                _move_to_collection(template, collection)
+
+    template_mesh = template.data
+    if template.type != "MESH" or template_mesh is None:
+        raise OpError(f"Scatter source '{source}' must be a MESH object.")
+
+    # Optional raycast surface in world space (BVHTree.FromObject is local-space).
+    bvh = None
+    surface_inv = None
+    surface_mat = None
+    surface_obj = None
+    surface_top = 0.0
+    if surface:
+        surface_obj = _get_object(surface)
+        try:
+            depsgraph = bpy.context.evaluated_depsgraph_get()
+            from mathutils.bvhtree import BVHTree
+            bvh = BVHTree.FromObject(surface_obj, depsgraph)
+            surface_inv = surface_obj.matrix_world.inverted()
+            surface_mat = surface_obj.matrix_world
+            surface_top = _world_bounds(surface_obj)[1].z
+        except Exception as exc:  # noqa: BLE001
+            raise OpError(f"Cannot raycast onto surface '{surface}': {exc}")
+
+    prefix = name_prefix or f"{source}_"
+    placed = []
+    positions = []
+    attempts = 0
+    max_attempts = count * 40
+    while len(placed) < count and attempts < max_attempts:
+        attempts += 1
+        x = rng.uniform(xmin, xmax)
+        y = rng.uniform(ymin, ymax)
+        if md > 0 and any((x - px) ** 2 + (y - py) ** 2 < md * md for px, py, _ in positions):
+            continue
+        z = float(z_offset)
+        if bvh is not None:
+            origin_local = surface_inv @ Vector((x, y, surface_top + 100.0))
+            dir_local = (surface_inv.to_3x3() @ Vector((0.0, 0.0, -1.0))).normalized()
+            hit = bvh.ray_cast(origin_local, dir_local, 500.0)
+            if hit[0] is None:
+                continue
+            z = float((surface_mat @ hit[0]).z) + float(z_offset)
+        ob = bpy.data.objects.new(f"{prefix}{len(placed) + 1:03d}",
+                                  template_mesh if instance else template_mesh.copy())
+        _scene().collection.objects.link(ob)
+        ob.location = (x, y, z)
+        sc = rng.uniform(smin, smax)
+        ob.scale = (sc, sc, sc)
+        ob.rotation_euler = (0.0, 0.0, math.radians(rng.uniform(-rj, rj)))
+        if collection:
+            _move_to_collection(ob, collection)
+        placed.append(ob.name)
+        positions.append((x, y, z))
+
+    if created_template:
+        bpy.data.objects.remove(template, do_unlink=True)
+    _update_view()
+    return {
+        "count": len(placed),
+        "requested": count,
+        "seed": seed,
+        "source": src,
+        "surface": surface_obj.name if surface_obj else None,
+        "instances": bool(instance),
+        "min_distance": md,
+        "objects": placed,
+        "positions": [[round(v, 4) for v in p] for p in positions[:50]],
+        "note": "Linked instances share mesh data; edit the source mesh to change all copies." if instance else None,
+    }
+
+
+_ATMOSPHERE_PRESETS = {
+    "dusk": {
+        "world_color": "#26324a", "world_strength": 0.35,
+        "sun_color": "#ffb27a", "sun_energy": 1.2, "sun_rotation": [12, 0, 35],
+        "fog_color": "#35445f", "fog_density": 0.012, "exposure": 0.0,
+    },
+    "overcast": {
+        "world_color": "#8e9aa6", "world_strength": 0.65,
+        "sun_color": "#dfe6ee", "sun_energy": 1.5, "sun_rotation": [50, 0, 20],
+        "fog_color": "#9aa6b2", "fog_density": 0.004, "exposure": 0.0,
+    },
+    "daylight": {
+        "world_color": "#9ec5e8", "world_strength": 0.8,
+        "sun_color": "#fff2d6", "sun_energy": 3.2, "sun_rotation": [35, 0, -30],
+        "fog_color": "#b9d2e8", "fog_density": 0.002, "exposure": -0.2,
+    },
+    "golden_hour": {
+        "world_color": "#d99a66", "world_strength": 0.5,
+        "sun_color": "#ffb463", "sun_energy": 3.0, "sun_rotation": [10, 0, 60],
+        "fog_color": "#d9a778", "fog_density": 0.008, "exposure": -0.1,
+    },
+    "neon_night": {
+        "world_color": "#0c1024", "world_strength": 0.15,
+        "sun_color": "#3f5cff", "sun_energy": 0.5, "sun_rotation": [25, 0, 80],
+        "fog_color": "#131a38", "fog_density": 0.018, "exposure": 0.3,
+    },
+    "abandoned": {
+        "world_color": "#3a4450", "world_strength": 0.25,
+        "sun_color": "#c9d3dd", "sun_energy": 1.4, "sun_rotation": [18, 0, 40],
+        "fog_color": "#4a5560", "fog_density": 0.015, "exposure": -0.3,
+    },
+}
+
+
+@handler("set_atmosphere")
+def op_set_atmosphere(preset="dusk", world_color=None, world_strength=None,
+                      sun_energy=None, sun_color=None, sun_rotation=None,
+                      fog_density=None, fog_color=None, exposure=None,
+                      create_sun=True, create_fog=True):
+    """Apply a named mood preset (world, sun, haze, exposure) in one call."""
+    key = str(preset).lower().strip()
+    cfg = _ATMOSPHERE_PRESETS.get(key)
+    if cfg is None:
+        raise OpError(f"Unknown atmosphere preset '{preset}'. Choose from: {', '.join(_ATMOSPHERE_PRESETS)}.")
+    scene = _scene()
+    wcol = world_color if world_color is not None else cfg["world_color"]
+    wstr = world_strength if world_strength is not None else cfg["world_strength"]
+    _set_world(scene, wcol, wstr)
+
+    sun_info = None
+    if create_sun:
+        sun = bpy.data.objects.get("BpyBridgeAtmosSun")
+        if sun is None or sun.type != "LIGHT" or sun.data.type != "SUN":
+            if sun is not None:
+                bpy.data.objects.remove(sun, do_unlink=True)
+            ldata = bpy.data.lights.new("BpyBridgeAtmosSun", type="SUN")
+            sun = bpy.data.objects.new("BpyBridgeAtmosSun", ldata)
+            scene.collection.objects.link(sun)
+        sun.data.energy = float(sun_energy if sun_energy is not None else cfg["sun_energy"])
+        scol = _parse_color(sun_color if sun_color is not None else cfg["sun_color"])
+        sun.data.color = scol[:3]
+        rot = sun_rotation if sun_rotation is not None else cfg["sun_rotation"]
+        sun.rotation_euler = [math.radians(a) for a in _vec3(rot, "sun_rotation")]
+        sun_info = {"name": sun.name, "energy": round(float(sun.data.energy), 3),
+                    "color": _r(sun.data.color), "rotation_deg": _r([math.degrees(a) for a in sun.rotation_euler], 2)}
+
+    density = float(fog_density if fog_density is not None else cfg["fog_density"])
+    fog_info = {"enabled": False, "density": 0.0, "color": None}
+    world = scene.world
+    if world is not None and world.use_nodes and world.node_tree is not None:
+        nt = world.node_tree
+        out = next((n for n in nt.nodes if n.type == "OUTPUT_WORLD"), None)
+        scatter = next((n for n in nt.nodes if n.type == "VOLUME_SCATTER"), None)
+        if create_fog and density > 0 and out is not None:
+            if scatter is None:
+                scatter = nt.nodes.new("ShaderNodeVolumeScatter")
+            fcol = _parse_color(fog_color if fog_color is not None else cfg["fog_color"])
+            scatter.inputs["Color"].default_value = fcol
+            scatter.inputs["Density"].default_value = density
+            if not any(link.to_node == out and link.to_socket == out.inputs["Volume"] for link in nt.links):
+                nt.links.new(scatter.outputs["Volume"], out.inputs["Volume"])
+            fog_info = {"enabled": True, "density": density, "color": _r(fcol)}
+        elif scatter is not None:
+            for link in list(nt.links):
+                if link.from_node == scatter:
+                    nt.links.remove(link)
+            nt.nodes.remove(scatter)
+
+    exp = float(exposure if exposure is not None else cfg["exposure"])
+    scene.view_settings.exposure = exp
+    return {
+        "preset": key,
+        "world_color": _r(_parse_color(wcol)),
+        "world_strength": round(float(wstr), 4),
+        "sun": sun_info,
+        "fog": fog_info,
+        "exposure": exp,
+    }
+
+
+_MATERIAL_PRESETS = {
+    "plaster": {"color": "#d8cfc0", "grime": "#8a7b68", "roughness": 0.88, "metallic": 0.0,
+                "noise_scale": 6.0, "dirt": 0.35, "bump": 0.12},
+    "cracked_plaster": {"color": "#cec4b4", "grime": "#6b5c4b", "roughness": 0.90, "metallic": 0.0,
+                        "noise_scale": 8.0, "dirt": 0.45, "bump": 0.28, "cracks": True},
+    "weathered_wood": {"color": "#7a4f30", "grime": "#3c2415", "roughness": 0.72, "metallic": 0.0,
+                       "noise_scale": 14.0, "dirt": 0.40, "bump": 0.18, "grain": (1.0, 1.0, 0.12)},
+    "rusty_metal": {"color": "#6b6660", "grime": "#8c3f1d", "roughness": 0.62, "metallic": 0.80,
+                    "noise_scale": 10.0, "dirt": 0.55, "bump": 0.22},
+    "asphalt": {"color": "#35383d", "grime": "#1b1c20", "roughness": 0.82, "metallic": 0.0,
+                "noise_scale": 40.0, "dirt": 0.30, "bump": 0.25},
+    "concrete": {"color": "#9a9a95", "grime": "#5f5f5b", "roughness": 0.85, "metallic": 0.0,
+                 "noise_scale": 10.0, "dirt": 0.30, "bump": 0.15},
+    "brick": {"color": "#9a4632", "grime": "#5c2b20", "roughness": 0.86, "metallic": 0.0,
+              "noise_scale": 8.0, "dirt": 0.25, "bump": 0.30, "brick": True},
+    "fabric": {"color": "#8c9a84", "grime": "#5c6654", "roughness": 0.92, "metallic": 0.0,
+               "noise_scale": 30.0, "dirt": 0.20, "bump": 0.10},
+    "foliage": {"color": "#4a6b3a", "grime": "#2e4624", "roughness": 0.75, "metallic": 0.0,
+                "noise_scale": 16.0, "dirt": 0.30, "bump": 0.08},
+    "dirty_glass": {"color": "#a8bcc4", "grime": "#5d6d70", "roughness": 0.18, "metallic": 0.0,
+                    "noise_scale": 12.0, "dirt": 0.25, "bump": 0.03, "transmission": 0.85, "ior": 1.45},
+    "puddle": {"color": "#1c2226", "grime": "#0e1215", "roughness": 0.03, "metallic": 0.0,
+               "noise_scale": 5.0, "dirt": 0.0, "bump": 0.0, "coat": 1.0},
+}
+
+
+def _mix_color_node(nt, fac_socket, color_a, color_b):
+    """Version-safe RGBA mix node (Blender 3.6 -> 5.x)."""
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.blend_type = "MIX"
+    mix.inputs[0].default_value = 0.5
+    mix.inputs[6].default_value = color_a
+    mix.inputs[7].default_value = color_b
+    nt.links.new(fac_socket, mix.inputs[0])
+    return mix.outputs[2]
+
+
+@handler("build_material")
+def op_build_material(name, preset="plaster", color=None, roughness=None, metallic=None,
+                      noise_scale=None, dirt=None, bump=None, assign_to=None):
+    """Create a procedural weathered material from a named preset, optionally assigning it."""
+    key = str(preset).lower().strip()
+    cfg = _MATERIAL_PRESETS.get(key)
+    if cfg is None:
+        raise OpError(f"Unknown material preset '{preset}'. Choose from: {', '.join(_MATERIAL_PRESETS)}.")
+    if not isinstance(name, str) or not name.strip():
+        raise OpError("Material 'name' must be a non-empty string.")
+
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    base = _parse_color(color) if color is not None else _parse_color(cfg["color"])
+    grime = _parse_color(cfg["grime"])
+    rough = float(roughness if roughness is not None else cfg["roughness"])
+    metal = float(metallic if metallic is not None else cfg["metallic"])
+    scale = float(noise_scale if noise_scale is not None else cfg["noise_scale"])
+    dirt_amt = max(0.0, min(1.0, float(dirt if dirt is not None else cfg["dirt"])))
+    bump_amt = max(0.0, float(bump if bump is not None else cfg["bump"]))
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    nt.links.new(tc.outputs["Object"], mapping.inputs["Vector"])
+    if "grain" in cfg:
+        mapping.inputs["Scale"].default_value = cfg["grain"]
+
+    if cfg.get("brick"):
+        brick = nt.nodes.new("ShaderNodeTexBrick")
+        brick.inputs["Color1"].default_value = base
+        brick.inputs["Color2"].default_value = grime
+        brick.inputs["Mortar"].default_value = (0.35, 0.32, 0.28, 1.0)
+        brick.inputs["Scale"].default_value = scale
+        brick.inputs["Mortar Size"].default_value = 0.02
+        nt.links.new(mapping.outputs["Vector"], brick.inputs["Vector"])
+        nt.links.new(brick.outputs["Color"], bsdf.inputs["Base Color"])
+        if bump_amt > 0:
+            b = nt.nodes.new("ShaderNodeBump")
+            b.inputs["Strength"].default_value = bump_amt
+            b.inputs["Distance"].default_value = 0.05
+            nt.links.new(brick.outputs["Fac"], b.inputs["Height"])
+            nt.links.new(b.outputs["Normal"], bsdf.inputs["Normal"])
+    else:
+        noise = nt.nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = scale
+        noise.inputs["Detail"].default_value = 6.0
+        noise.inputs["Roughness"].default_value = 0.65
+        nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
+
+        height_socket = noise.outputs["Fac"]
+        if cfg.get("cracks"):
+            vor = nt.nodes.new("ShaderNodeTexVoronoi")
+            vor.feature = "DISTANCE_TO_EDGE"
+            vor.inputs["Scale"].default_value = max(1.0, scale * 0.55)
+            nt.links.new(mapping.outputs["Vector"], vor.inputs["Vector"])
+            ramp = nt.nodes.new("ShaderNodeValToRGB")
+            ramp.color_ramp.elements[0].position = 0.0
+            ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+            ramp.color_ramp.elements[1].position = 0.035
+            ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
+            nt.links.new(vor.outputs["Distance"], ramp.inputs["Fac"])
+            crack_mul = nt.nodes.new("ShaderNodeMath")
+            crack_mul.operation = "MULTIPLY"
+            nt.links.new(noise.outputs["Fac"], crack_mul.inputs[0])
+            nt.links.new(ramp.outputs["Color"], crack_mul.inputs[1])
+            height_socket = crack_mul.outputs["Value"]
+
+        if dirt_amt > 0:
+            mult = nt.nodes.new("ShaderNodeMath")
+            mult.operation = "MULTIPLY"
+            mult.inputs[1].default_value = dirt_amt
+            nt.links.new(noise.outputs["Fac"], mult.inputs[0])
+            mixed = _mix_color_node(nt, mult.outputs["Value"], base, grime)
+            nt.links.new(mixed, bsdf.inputs["Base Color"])
+        else:
+            bsdf.inputs["Base Color"].default_value = base
+
+        # Subtle roughness variation driven by the same noise.
+        rmap = nt.nodes.new("ShaderNodeMapRange")
+        rmap.inputs["From Min"].default_value = 0.0
+        rmap.inputs["From Max"].default_value = 1.0
+        rmap.inputs["To Min"].default_value = max(0.01, rough - 0.12)
+        rmap.inputs["To Max"].default_value = min(1.0, rough + 0.12)
+        nt.links.new(noise.outputs["Fac"], rmap.inputs["Value"])
+        nt.links.new(rmap.outputs["Result"], bsdf.inputs["Roughness"])
+
+        if bump_amt > 0:
+            b = nt.nodes.new("ShaderNodeBump")
+            b.inputs["Strength"].default_value = bump_amt
+            b.inputs["Distance"].default_value = 0.05
+            nt.links.new(height_socket, b.inputs["Height"])
+            nt.links.new(b.outputs["Normal"], bsdf.inputs["Normal"])
+
+    _set_socket(bsdf, "Metallic", metal)
+    if "transmission" in cfg:
+        _set_socket(bsdf, ("Transmission Weight", "Transmission"), float(cfg["transmission"]))
+    if "ior" in cfg:
+        _set_socket(bsdf, "IOR", float(cfg["ior"]))
+    if "coat" in cfg:
+        _set_socket(bsdf, ("Coat Weight", "Clearcoat"), float(cfg["coat"]))
+    mat.diffuse_color = base
+    mat.metallic = metal
+    mat.roughness = rough
+
+    assigned = []
+    if assign_to is not None:
+        targets = [assign_to] if isinstance(assign_to, str) else list(assign_to)
+        for tname in targets:
+            ob = _get_object(tname)
+            if ob.type not in MATERIAL_TYPES or ob.data is None or not hasattr(ob.data, "materials"):
+                raise OpError(f"Object '{tname}' cannot hold materials.")
+            ob.data.materials.clear()
+            ob.data.materials.append(mat)
+            assigned.append(ob.name)
+    summary = _material_summary(mat)
+    summary.update({"preset": key, "assigned": assigned, "node_count": len(nt.nodes)})
+    return summary

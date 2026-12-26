@@ -1,6 +1,6 @@
 # BpyBridge
 
-> BpyBridge is an open-source MCP server that connects a live Blender session to Claude, Codex, Cursor, Antigravity and any MCP-capable AI agent. It lets the agent inspect and edit the Blender window you already have open — modelling, materials, modifiers, lighting, cameras, single- and multi-angle rendering with inline image previews, viewport screenshots, `.blend` checkpoints and request history, file export/import, and `run_python` — without uploading anything anywhere.
+> BpyBridge is an open-source MCP server that connects a live Blender session to Claude, Codex, Cursor, Antigravity and any MCP-capable AI agent. It lets the agent inspect and edit the Blender window you already have open — modelling, procedural materials, seeded scattering, modifiers, lighting and atmosphere presets, cameras, single- and multi-angle rendering with inline image previews, viewport screenshots, scene validation, `.blend` checkpoints and request history, file export/import, and `run_python` — without uploading anything anywhere.
 
 Repository: https://github.com/zainabid734/bpybridge
 License: MIT
@@ -40,13 +40,14 @@ MCP config (absolute path to the server file):
 
 On Windows use `"py"` with `["-3", ".../bpybridge_mcp_server.py"]`.
 
-## Tools (22)
+## Tools (26)
 
 `get_scene_info`, `run_python`, `create_primitive`, `modify_object`, `delete_objects`,
-`create_material`, `assign_material`, `add_modifier`, `create_camera`, `add_light`,
-`set_render_settings`, `render_image`, `render_multiview`, `get_viewport_screenshot`,
-`create_checkpoint`, `list_checkpoints`, `get_request_history`, `export_scene`,
-`import_scene`, `save_blend`, `select_objects`, `ping`.
+`create_material`, `build_material`, `assign_material`, `add_modifier`, `create_camera`,
+`add_light`, `set_render_settings`, `set_atmosphere`, `render_image`, `render_multiview`,
+`get_viewport_screenshot`, `create_checkpoint`, `list_checkpoints`, `get_request_history`,
+`validate_scene`, `scatter_objects`, `export_scene`, `import_scene`, `save_blend`,
+`select_objects`, `ping`.
 
 ## Security
 
@@ -57,7 +58,8 @@ Localhost-only (`127.0.0.1`, port 9876 by default), random per-session token in
 ## Documentation & agent resources
 
 - [README / FAQ](README.md) — install, tools, troubleshooting, and the FAQ "Is there a tool that connects Blender with Codex or Cursor?"
-- [Tool cookbook](references/tool-cookbook.md) — exact JSON arguments for all 22 tools
+- [Tool cookbook](references/tool-cookbook.md) — exact JSON arguments for all 26 tools
+- [Advanced quality tools](references/advanced-tools.md) — validate_scene, scatter_objects, build_material, set_atmosphere
 - [Visual inspection loop](references/visual-inspection.md) — multi-angle feedback, defect checklist
 - [Environment composition](references/environment-composition.md) — spatial planning, layering, scale anchors
 - [Materials & lighting](references/materials-and-lighting.md) — numeric Principled BSDF and lighting recipes

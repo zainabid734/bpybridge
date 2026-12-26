@@ -33,7 +33,7 @@ import urllib.error
 import urllib.request
 
 SERVER_NAME = "bpybridge"
-SERVER_VERSION = "0.3.0"
+SERVER_VERSION = "0.4.0"
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 DEFAULT_PORT = 9876
 DISCOVERY_FILENAME = "bpybridge.json"
@@ -561,6 +561,108 @@ TOOLS = [
         },
     },
     {
+        "name": "validate_scene",
+        "description": (
+            "Audit visible meshes for floating objects, significant bounding-box intersections, "
+            "missing materials, degenerate scale and leftover temp objects. Read-only; returns "
+            "concrete fix hints. Bounding boxes are approximate - confirm findings with render_multiview."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "max_objects": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Maximum meshes to check (default 300)."},
+                "ground_tolerance": {"type": "number", "minimum": 0, "description": "Gap in metres above support before flagging floating (default 0.05)."},
+                "intersection_tolerance": {"type": "number", "minimum": 0.001, "description": "Minimum overlap in metres to count as an intersection (default 0.02)."},
+                "include_bounds": {"type": "boolean", "description": "Include world-space bounding boxes for every checked mesh."},
+            },
+        },
+    },
+    {
+        "name": "scatter_objects",
+        "description": (
+            "Seeded procedural scatter of an existing mesh object or a primitive type, with optional "
+            "raycast snapping onto a target surface, minimum XY spacing, rotation/scale jitter and "
+            "linked mesh instances. Use for pebbles, grass, debris, trees, repeated bricks or props."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["source"],
+            "properties": {
+                "source": {"type": "string", "description": "Existing mesh object name, or a primitive type: cube, sphere, ico_sphere, cylinder, cone, plane, torus, monkey."},
+                "count": {"type": "integer", "minimum": 1, "maximum": 300, "description": "Number of objects to place (default 10)."},
+                "seed": {"type": "integer", "description": "Deterministic RNG seed (default 42); reuse for reproducible layouts."},
+                "area": {"description": "[xmin, xmax, ymin, ymax] or {'x': [min, max], 'y': [min, max]} (default [-5, 5, -5, 5])."},
+                "surface": {"type": "string", "description": "Name of a mesh to raycast onto from above (e.g. 'Ground' or 'Road'); omit to place at z_offset."},
+                "min_distance": {"type": "number", "minimum": 0, "description": "Minimum XY distance between placed objects in metres (default 0)."},
+                "z_offset": {"type": "number", "description": "Offset added to the snapped or default Z height (default 0)."},
+                "rotation_jitter": {"type": "number", "minimum": 0, "description": "Random Z rotation in degrees, +/- (default 15)."},
+                "scale_min": {"type": "number", "minimum": 0.01, "description": "Minimum uniform scale (default 0.85)."},
+                "scale_max": {"type": "number", "minimum": 0.01, "description": "Maximum uniform scale (default 1.15)."},
+                "name_prefix": {"type": "string", "description": "Prefix for placed object names (default '<source>_')."},
+                "collection": {"type": "string", "description": "Move placed objects into this collection (created if missing)."},
+                "material": {"description": "Material name, hex colour or RGB list applied to the scatter template."},
+                "instance": {"type": "boolean", "description": "Share one mesh among all copies (default true); false gives each its own mesh."},
+            },
+        },
+        "timeout": 300,
+    },
+    {
+        "name": "build_material",
+        "description": (
+            "Create a procedural weathered Principled BSDF material from a named preset with "
+            "noise-driven colour, roughness and bump variation (brick and cracked plaster include "
+            "dedicated patterns). Optionally assign it to one or more objects."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+                "name": {"type": "string", "description": "Material name (created or updated)."},
+                "preset": {
+                    "type": "string",
+                    "enum": ["plaster", "cracked_plaster", "weathered_wood", "rusty_metal", "asphalt",
+                             "concrete", "brick", "fabric", "foliage", "dirty_glass", "puddle"],
+                    "description": "Procedural recipe (default 'plaster').",
+                },
+                "color": {"description": "Override base colour: hex '#rrggbb' or linear [r, g, b]."},
+                "roughness": {"type": "number", "minimum": 0, "maximum": 1, "description": "Override base roughness."},
+                "metallic": {"type": "number", "minimum": 0, "maximum": 1, "description": "Override metallic."},
+                "noise_scale": {"type": "number", "minimum": 0.1, "description": "Override procedural texture scale."},
+                "dirt": {"type": "number", "minimum": 0, "maximum": 1, "description": "Override grime amount (0 = clean base colour)."},
+                "bump": {"type": "number", "minimum": 0, "description": "Override bump strength (0 = flat)."},
+                "assign_to": {"description": "Object name or list of object names to assign this material to."},
+            },
+        },
+    },
+    {
+        "name": "set_atmosphere",
+        "description": (
+            "Apply a complete mood preset in one call: world colour/strength, a dedicated sun light, "
+            "optional distance haze (world volume scatter) and colour-management exposure. "
+            "Creates or updates 'BpyBridgeAtmosSun' without touching other lights."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "preset": {
+                    "type": "string",
+                    "enum": ["dusk", "overcast", "daylight", "golden_hour", "neon_night", "abandoned"],
+                    "description": "Mood preset (default 'dusk').",
+                },
+                "world_color": {"description": "Override world background colour (hex or linear RGB)."},
+                "world_strength": {"type": "number", "minimum": 0, "description": "Override world strength."},
+                "sun_energy": {"type": "number", "minimum": 0, "description": "Override sun energy."},
+                "sun_color": {"description": "Override sun colour (hex or linear RGB)."},
+                "sun_rotation": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "Sun Euler rotation in degrees [x, y, z]."},
+                "fog_density": {"type": "number", "minimum": 0, "description": "Override haze density (0 disables fog)."},
+                "fog_color": {"description": "Override haze colour."},
+                "exposure": {"type": "number", "description": "Override view exposure (EV)."},
+                "create_sun": {"type": "boolean", "description": "Create/update the atmosphere sun (default true)."},
+                "create_fog": {"type": "boolean", "description": "Enable world volume haze (default true)."},
+            },
+        },
+    },
+    {
         "name": "ping",
         "description": "Check that Blender is reachable; returns the bridge version, Blender version, open file and active scene.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -572,12 +674,14 @@ TOOL_MAP = {tool["name"]: tool for tool in TOOLS}
 INSTRUCTIONS = (
     "You control a live Blender session through these tools. Start with get_scene_info to see what exists. "
     "Prefer the high-level tools (create_primitive, modify_object, add_modifier, create_material, "
-    "assign_material, create_camera, add_light, set_render_settings, render_image) and use run_python for "
-    "anything custom (procedural meshes with bmesh, geometry nodes, animation, drivers, ...). "
+    "build_material, assign_material, scatter_objects, create_camera, add_light, set_render_settings, "
+    "set_atmosphere, render_image, render_multiview) and use run_python for anything custom "
+    "(procedural meshes with bmesh, geometry nodes, animation, drivers, ...). "
+    "For complex builds: create_checkpoint before big edits, validate_scene to catch floating/clipping "
+    "geometry, render_multiview(include_image=true) to inspect several angles, then fix what you see. "
     "Units are metres, rotations are in degrees, colours are hex strings like '#ff8800' or linear RGB lists. "
-    "After building or changing something, verify visually with get_viewport_screenshot (GUI) or "
-    "render_image(include_image=true). Relative file paths are written to the bridge's output folder; "
-    "absolute paths are used as-is. Errors come back as tool results with isError=true - read them and adjust. "
+    "Relative file paths are written to the bridge's output folder; absolute paths are used as-is. "
+    "Errors come back as tool results with isError=true - read them and adjust. "
     "Changes apply immediately to the open scene; use save_blend to persist when asked."
 )
 

@@ -15,14 +15,15 @@ Use the `bpybridge` MCP tools when they are available (names: `get_scene_info`, 
 `create_primitive`, `modify_object`, `delete_objects`, `create_material`, `assign_material`,
 `add_modifier`, `create_camera`, `add_light`, `set_render_settings`, `render_image`,
 `render_multiview`, `get_viewport_screenshot`, `export_scene`, `import_scene`, `save_blend`,
-`select_objects`, `create_checkpoint`, `list_checkpoints`, `get_request_history`, `ping`).
+`select_objects`, `create_checkpoint`, `list_checkpoints`, `get_request_history`,
+`validate_scene`, `scatter_objects`, `build_material`, `set_atmosphere`, `ping`).
 
 If no `bpybridge` tools are exposed, use the bundled CLI (this skill's folder is the one containing
 this `SKILL.md`):
 
 ```bash
 python scripts/bpybridge_cli.py check            # connection + scene summary
-python scripts/bpybridge_cli.py tools            # list the 22 tools
+python scripts/bpybridge_cli.py tools            # list the 26 tools
 python scripts/bpybridge_cli.py schema <tool>    # full parameter schema
 python scripts/bpybridge_cli.py scene --detail summary
 python scripts/bpybridge_cli.py call <tool> '{"json": "args"}'
@@ -70,8 +71,13 @@ inspect → plan / approval → checkpoint → build with high-level tools
 - **Actually look**: `include_image: true` puts every picture into your context — check framing,
   lighting, materials, scale, floating or intersecting objects. Write down concrete defects before
   editing. Never claim a scene looks good without seeing it. See `references/visual-inspection.md`.
-- **Iterate in place**: tweak with `modify_object` / `create_material` / `add_modifier`, re-render
-  the same angles, and only then do the final `render_image` at higher samples/resolution.
+- **Use the quality tools**: `validate_scene` flags floating props, intersections and missing
+  materials; `scatter_objects` places repeated props with seeded spacing and surface snapping;
+  `build_material` creates weathered procedural shaders from presets; `set_atmosphere` applies
+  a coherent lighting/fog/exposure mood. See `references/advanced-tools.md`.
+- **Iterate in place**: tweak with `modify_object` / `create_material` / `build_material` /
+  `add_modifier`, re-render the same angles, and only then do the final `render_image` at higher
+  samples/resolution.
 - **Finalize**: `save_blend` (new path or user's path as agreed) and/or `export_scene` when a
   deliverable was asked for. Report the absolute paths of the files you produced.
 
@@ -104,7 +110,7 @@ inspect → plan / approval → checkpoint → build with high-level tools
 
 ## 5. When to use `run_python`
 
-The 21 high-level tools cover most modelling; `run_python` is the escape hatch for anything custom.
+The 25 high-level tools cover most modelling; `run_python` is the escape hatch for anything custom.
 Pre-defined globals: `bpy`, `bmesh`, `mathutils`, `Vector`, `Euler`, `Matrix`, `math`, `json`,
 `random`, `os`, `time`. Capture output with `print()`; assign a JSON-serialisable value to
 `result = …` to return structured data. Each call gets a fresh namespace; the scene is the persistent state.
@@ -150,7 +156,8 @@ exported/saved files are (full paths), and anything you noticed but didn't touch
 
 Read these when you need exact parameters or recipes (they sit next to this `SKILL.md`):
 
-- `references/tool-cookbook.md` — copy-paste JSON arguments for all 22 tools
+- `references/tool-cookbook.md` — copy-paste JSON arguments for all 26 tools
+- `references/advanced-tools.md` — validate_scene, scatter_objects, build_material, set_atmosphere recipes
 - `references/visual-inspection.md` — multi-angle feedback loop, defect checklist, multiview recipes
 - `references/environment-composition.md` — spatial planning, layers, scale anchors, room/street/vegetation recipes
 - `references/materials-and-lighting.md` — Principled BSDF recipes, 3-point/daylight/neon presets, camera & render settings
