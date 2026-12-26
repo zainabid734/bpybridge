@@ -136,10 +136,15 @@ def main(argv=None):
     if not args.no_build:
         zip_path = build_addon.build()
     if zip_path is None:
-        zips = sorted((ROOT / "dist").glob(f"{MODULE_NAME}-*.zip"))
-        if not zips:
-            raise SystemExit("No add-on zip in dist/. Run without --no-build first.")
-        zip_path = zips[-1]
+        import re
+        versioned = []
+        for candidate in (ROOT / "dist").glob(f"{MODULE_NAME}-*.zip"):
+            match = re.fullmatch(re.escape(MODULE_NAME) + r"-(\d+)\.(\d+)\.(\d+)\.zip", candidate.name)
+            if match:
+                versioned.append((tuple(int(x) for x in match.groups()), candidate))
+        if not versioned:
+            raise SystemExit("No versioned add-on zip in dist/. Run without --no-build first.")
+        zip_path = max(versioned, key=lambda item: item[0])[1]
     print(f"Add-on  : {zip_path}")
     ok, output = install(blender, zip_path, enable=not args.no_enable)
     interesting = [ln for ln in output.splitlines() if ln.startswith("BPYBRIDGE_") or "Error" in ln or "Traceback" in ln or "WARNING" in ln]
