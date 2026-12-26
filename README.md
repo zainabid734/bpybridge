@@ -22,6 +22,7 @@ You keep working in Blender; the agent connects over MCP, inspects the scene, bu
 - [Connect your agent](#connect-your-agent)
 - [Claude-native packages](#claude-native-packages)
 - [Tools](#tools)
+- [Prompt templates & agent references](#prompt-templates--agent-references)
 - [Bridge protocol](#bridge-protocol)
 - [Security](#security)
 - [Troubleshooting](#troubleshooting)
@@ -192,6 +193,23 @@ Sources: `claude/skill/bpybridge/` (shared skill + CLI), `claude/plugin/` (marke
 | `ping` | Connection check: versions, open file, active scene |
 
 **Conventions:** units are metres, rotations are degrees, colours are hex strings (`"#ff8800"`, sRGB → linear) or linear `[r, g, b]` floats, and relative paths go to the output folder (absolute paths are used as-is). Errors return `isError: true` with an explanation, a Blender-side traceback for unexpected failures, and "did you mean" hints for misspelled names.
+
+## Prompt templates & agent references
+
+Rather than adding more tools for every task, BpyBridge ships **templates and references** that
+help agents use the 18 tools correctly and safely:
+
+| Resource | What it gives agents |
+|---|---|
+| [`templates/AGENTS.md`](templates/AGENTS.md) | Drop-in rules file for Codex (`AGENTS.md`), Claude Code (`CLAUDE.md`), Cursor (`.cursorrules`), etc. |
+| [`templates/prompts/`](templates/prompts/) | 6 copy-paste task prompts: product shot, low-poly asset, safe scene edit, material/lighting study, turntable animation, export deliverable |
+| [`references/tool-cookbook.md`](references/tool-cookbook.md) | Exact JSON arguments for all 18 tools |
+| [`references/materials-and-lighting.md`](references/materials-and-lighting.md) | Principled BSDF recipes, 3-point / daylight / neon presets, camera & render settings |
+| [`references/live-scene-safety.md`](references/live-scene-safety.md) | Checklist for editing a user's open Blender scene |
+| [`references/blender-compatibility.md`](references/blender-compatibility.md) | Blender 3.6 → 5.x, headless limits, discovery & env vars |
+
+The `references/` folder is bundled into both the Claude skill zip and the Claude Code plugin, so
+agents can read the cookbook and recipes directly when the skill is active.
 
 ## Bridge protocol
 

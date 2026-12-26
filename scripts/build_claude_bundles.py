@@ -197,6 +197,17 @@ def _copy(src, dst):
     shutil.copyfile(src, dst)
 
 
+def _copy_tree(src_dir, dst_dir):
+    """Sync a reference folder into a skill package (without copying bytecode caches)."""
+    if not src_dir.is_dir():
+        return
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    for file in sorted(src_dir.rglob("*")):
+        if not file.is_file() or "__pycache__" in file.parts:
+            continue
+        _copy(file, dst_dir / file.relative_to(src_dir))
+
+
 def _npx(args):
     exe = shutil.which("npx") or shutil.which("npx.cmd")
     if not exe:
@@ -250,6 +261,7 @@ def sync_plugin_and_skill(mod):
         _copy(SERVER_SRC, base / "scripts" / "bpybridge_mcp_server.py")
         _copy(CLAUDE / "skill" / "bpybridge" / "scripts" / "bpybridge_cli.py", base / "scripts" / "bpybridge_cli.py")
         _copy(CLAUDE / "skill" / "bpybridge" / "SKILL.md", base / "SKILL.md")
+    _copy_tree(ROOT / "references", base / "references")
     _copy(SERVER_SRC, CLAUDE / "plugin" / "bpybridge" / "server" / "bpybridge_mcp_server.py")
     make_icon(CLAUDE / "plugin" / "bpybridge" / ".claude-plugin" / "icon.png", size=512)
 

@@ -3,7 +3,7 @@ name: bpybridge
 description: Build, edit, light, render, animate and export 3D scenes in a live Blender session through BpyBridge. Use when the user asks to model or modify anything in Blender, make a 3D scene or product shot, apply materials or modifiers, set up cameras and lighting, render a preview, or export .blend/.glb/.fbx/.obj/.stl files. Requires Blender to be open with the BpyBridge add-on enabled.
 ---
 
-# Blender (live session)
+# BpyBridge (live Blender session)
 
 You are driving a **real, running Blender window** on the user's machine through the
 BpyBridge add-on. Everything you build appears immediately in their viewport,
@@ -132,3 +132,14 @@ time**, `save_blend` first, and prefer data-API/bmesh code over operators.
 
 When done, tell the user briefly: what you built/changed (object names), where the render and any
 exported/saved files are (full paths), and anything you noticed but didn't touch. Keep it short.
+
+## 8. Bundled references
+
+Read these when you need exact parameters or recipes (they sit next to this `SKILL.md`):
+
+- `references/tool-cookbook.md` — copy-paste JSON arguments for all 18 tools
+- `references/materials-and-lighting.md` — Principled BSDF recipes, 3-point/daylight/neon presets, camera & render settings
+- `references/live-scene-safety.md` — checklist for editing a user's open scene safely
+- `references/blender-compatibility.md` — Blender 3.6 → 5.x, headless limits, discovery/env vars
+
+Additional copy-paste task prompts and a drop-in `AGENTS.md` rules template live in `templates/` at the repository root.

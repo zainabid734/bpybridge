@@ -4,8 +4,9 @@ Drive a live Blender window from Claude Code through **BpyBridge**. The plugin b
 
 - an MCP server (`server/bpybridge_mcp_server.py`, pure Python stdlib) exposing 18 tools for
   inspecting, modelling, materialing, lighting, rendering and exporting in Blender;
-- a **blender** skill (`skills/bpybridge/SKILL.md`) with the working loop, conventions, recipes and
-  a fallback CLI (`scripts/bpybridge_cli.py`) that talks to the bridge directly.
+- a **bpybridge** skill (`skills/bpybridge/SKILL.md`) with the working loop, conventions, recipes,
+  bundled `references/` (tool cookbook, materials/lighting, safety, compatibility), and a fallback
+  CLI (`scripts/bpybridge_cli.py`) that talks to the bridge directly.
 
 ## Requirements
 

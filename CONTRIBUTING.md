@@ -68,6 +68,8 @@ It takes three edits (plus a rebuild):
 ```
 blender_addon/bpybridge/   Blender add-on: bridge.py (HTTP + queue), ops.py (handlers), prefs.py, ui.py
 mcp_server/bpybridge_mcp_server.py      zero-dependency MCP stdio server + tool schemas
+references/                           tool cookbook, material/lighting & safety references for agents
+templates/                            drop-in AGENTS.md rules + copy-paste task prompts
 claude/                               Claude-native packages (skill, plugin, mcpb)
 scripts/                              build / install helpers
 examples/demo_scene.py                builds + renders the demo picture in README

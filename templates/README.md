@@ -1,0 +1,23 @@
+# Agent templates & prompt library
+
+Ready-to-use resources so AI agents drive BpyBridge reliably instead of improvising:
+
+| File | What it's for |
+|---|---|
+| [`AGENTS.md`](AGENTS.md) | **Drop-in rules file** for Codex (`AGENTS.md`), Claude Code (`CLAUDE.md`), Cursor (`.cursorrules`), Antigravity, etc. Copy it into a project folder to load the workflow, conventions and safety rules automatically. |
+| [`prompts/product-shot.md`](prompts/product-shot.md) | Studio hero render with materials, 3-point lighting and camera |
+| [`prompts/low-poly-asset.md`](prompts/low-poly-asset.md) | Stylised low-poly asset + GLB export for games |
+| [`prompts/edit-existing-scene.md`](prompts/edit-existing-scene.md) | Safely modifying the user's open `.blend` |
+| [`prompts/material-lighting-study.md`](prompts/material-lighting-study.md) | Comparing material / lighting looks side by side |
+| [`prompts/turntable-animation.md`](prompts/turntable-animation.md) | Rotating showcase animation via `run_python` |
+| [`prompts/export-deliverable.md`](prompts/export-deliverable.md) | Clean-up + save `.blend` + export in multiple formats |
+
+Deeper technical details live in [`../references/`](../references/):
+
+- [`tool-cookbook.md`](../references/tool-cookbook.md) — exact JSON arguments for all 18 tools
+- [`materials-and-lighting.md`](../references/materials-and-lighting.md) — numeric material & lighting recipes
+- [`live-scene-safety.md`](../references/live-scene-safety.md) — shared-scene safety checklist
+- [`blender-compatibility.md`](../references/blender-compatibility.md) — Blender 3.6 → 5.x gotchas
+
+The same references are bundled inside the Claude skill and plugin packages, so Claude Desktop
+and Claude Code can read them directly when the skill is active.
