@@ -1,5 +1,9 @@
 # Blender Agent Bridge
 
+[![CI](https://github.com/zainabid734/blender-agent-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/zainabid734/blender-agent-bridge/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Blender 3.6+](https://img.shields.io/badge/Blender-3.6%2B%20%7C%204.x-orange.svg)](https://www.blender.org/)
+
 Let **Claude, Codex, Cursor, Antigravity** — or any MCP-capable AI agent — build models, materials and whole scenes inside a **live Blender session**.
 
 You keep working in Blender; the agent connects over MCP, sees the scene, builds geometry, renders previews and checks its own work visually.
