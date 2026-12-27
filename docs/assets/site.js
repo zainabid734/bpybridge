@@ -1,28 +1,31 @@
-/* Shadevane landing page — minimal vanilla JS, no dependencies. */
+/* Shadevane landing page — vanilla JS, no dependencies. */
 (function () {
   "use strict";
 
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!reduceMotion) document.documentElement.classList.add("anim");
 
-  /* ------------------------------------------------------------ mobile nav */
+  /* ------------------------------------------------------------- mobile nav */
   var toggle = document.getElementById("nav-toggle");
   var links = document.getElementById("nav-links");
   if (toggle && links) {
     toggle.addEventListener("click", function () {
       var open = links.classList.toggle("open");
       toggle.setAttribute("aria-expanded", String(open));
+      toggle.textContent = open ? "Close" : "Index";
     });
     links.addEventListener("click", function (event) {
       if (event.target.closest("a")) {
         links.classList.remove("open");
         toggle.setAttribute("aria-expanded", "false");
+        toggle.textContent = "Index";
       }
     });
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && links.classList.contains("open")) {
         links.classList.remove("open");
         toggle.setAttribute("aria-expanded", "false");
+        toggle.textContent = "Index";
         toggle.focus();
       }
     });
@@ -73,18 +76,17 @@
   }
 
   document.querySelectorAll(".copy-btn").forEach(function (button) {
+    var original = button.textContent;
     button.addEventListener("click", function () {
       var target = document.getElementById(button.getAttribute("data-copy"));
       if (!target) return;
       var text = target.innerText.replace(/\u00a0/g, " ");
-      var label = button.childNodes[button.childNodes.length - 1];
-      var original = "Copy";
 
       function done(ok) {
-        if (label) label.nodeValue = ok ? " Copied" : " Press Ctrl+C";
+        button.textContent = ok ? "copied" : "press ctrl+c";
         button.classList.toggle("copied", ok);
         window.setTimeout(function () {
-          if (label) label.nodeValue = " " + original;
+          button.textContent = original;
           button.classList.remove("copied");
         }, 1600);
       }
@@ -112,7 +114,7 @@
           }
         });
       },
-      { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }
+      { rootMargin: "0px 0px -6% 0px", threshold: 0.06 }
     );
     revealEls.forEach(function (el) {
       observer.observe(el);
