@@ -3,6 +3,7 @@
 [![CI](https://github.com/zainabid734/shadevane/actions/workflows/ci.yml/badge.svg)](https://github.com/zainabid734/shadevane/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Blender 3.6+](https://img.shields.io/badge/Blender-3.6%2B%20%7C%204.x%20%7C%205.0-orange.svg)](https://www.blender.org/)
+[![Website](https://img.shields.io/badge/website-zainabid734.github.io%2Fshadevane-e58a3a.svg)](https://zainabid734.github.io/shadevane/)
 
 **Shadevane** is an open-source MCP server that connects a **live Blender session** to **Claude, Codex, Cursor, Antigravity** — or any MCP-capable AI agent — so the agent can inspect the scene, build models, materials and lighting, render previews, and export 3D files inside Blender.
 
@@ -357,6 +358,7 @@ Contributions are welcome — bug reports, fixes, new MCP tools, and docs improv
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — setup, tests, adding tools, and rebuilding bundles
 - [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) — community standards
 - [`SECURITY.md`](SECURITY.md) — supported versions and private vulnerability reporting
+- [Website](https://zainabid734.github.io/shadevane/) — landing page with the gallery, tool list and quick start
 - [Issues](https://github.com/zainabid734/shadevane/issues) — use the bug report / feature request templates, or look for `good first issue` labels
 - [Discussions](https://github.com/zainabid734/shadevane/discussions) — questions, ideas, and showing what you built
 

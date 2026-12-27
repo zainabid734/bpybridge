@@ -2,6 +2,7 @@
 
 > Shadevane is an open-source MCP server that connects a live Blender session to Claude, Codex, Cursor, Antigravity and any MCP-capable AI agent. It lets the agent inspect and edit the Blender window you already have open — modelling, procedural materials, seeded scattering, modifiers, lighting and atmosphere presets, cameras, single- and multi-angle rendering with inline image previews, viewport screenshots, scene validation, `.blend` checkpoints and request history, file export/import, and `run_python` — without uploading anything anywhere.
 
+Website: https://zainabid734.github.io/shadevane/
 Repository: https://github.com/zainabid734/shadevane
 License: MIT
 Latest release: https://github.com/zainabid734/shadevane/releases/latest

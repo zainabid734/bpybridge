@@ -1,0 +1,74 @@
+# Shadevane
+
+> Shadevane is an open-source MCP server that connects a live Blender session to Claude, Codex, Cursor, Antigravity and any MCP-capable AI agent. It lets the agent inspect and edit the Blender window you already have open — modelling, procedural materials, seeded scattering, modifiers, lighting and atmosphere presets, cameras, single- and multi-angle rendering with inline image previews, viewport screenshots, scene validation, `.blend` checkpoints and request history, file export/import, and `run_python` — without uploading anything anywhere.
+
+Website: https://zainabid734.github.io/shadevane/
+Repository: https://github.com/zainabid734/shadevane
+License: MIT
+Latest release: https://github.com/zainabid734/shadevane/releases/latest
+Documentation: https://github.com/zainabid734/shadevane#readme
+
+## Keywords
+
+Blender MCP, Blender Codex, Blender Cursor, Blender Claude, connect Blender to Codex, connect Blender to Cursor, live Blender session, MCP server for Blender, Blender AI agent, 3D scene automation, bpy
+
+## Compatible clients
+
+Claude Desktop · Claude Code · Codex CLI · Cursor · Antigravity · Windsurf · Cline · Zed · any MCP-over-stdio client
+
+Blender 3.6+ (CI-tested on 4.0.2, 4.2.3, 4.5.0, 5.0.1); Python 3.8+ standard library only (no `pip install`).
+
+## Install
+
+```bash
+python scripts/install_addon.py            # installs + enables the Blender add-on
+python scripts/install_mcp.py --client all # registers the shadevane MCP server in detected agents
+python mcp_server/shadevane_mcp_server.py --check   # verify connection
+```
+
+MCP config (absolute path to the server file):
+
+```json
+{
+  "mcpServers": {
+    "shadevane": {
+      "command": "python",
+      "args": ["/absolute/path/to/shadevane/mcp_server/shadevane_mcp_server.py"]
+    }
+  }
+}
+```
+
+On Windows use `"py"` with `["-3", ".../shadevane_mcp_server.py"]`.
+
+## Tools (26)
+
+`get_scene_info`, `run_python`, `create_primitive`, `modify_object`, `delete_objects`,
+`create_material`, `build_material`, `assign_material`, `add_modifier`, `create_camera`,
+`add_light`, `set_render_settings`, `set_atmosphere`, `render_image`, `render_multiview`,
+`get_viewport_screenshot`, `create_checkpoint`, `list_checkpoints`, `get_request_history`,
+`validate_scene`, `scatter_objects`, `export_scene`, `import_scene`, `save_blend`,
+`select_objects`, `ping`.
+
+## Security
+
+Localhost-only (`127.0.0.1`, port 9876 by default), random per-session token in
+`%TEMP%/shadevane.json` (mode 0600 on POSIX), all `bpy` access on Blender's main thread,
+`run_python` can be disabled in add-on preferences. No external network calls.
+
+## Documentation & agent resources
+
+- [README / FAQ](README.md) — install, tools, troubleshooting, gallery of Codex renders, and the FAQ "Is there a tool that connects Blender with Codex or Cursor?"
+- [Gallery](gallery/) — real renders created by Codex driving Blender through Shadevane
+- [Tool cookbook](references/tool-cookbook.md) — exact JSON arguments for all 26 tools
+- [Advanced quality tools](references/advanced-tools.md) — validate_scene, scatter_objects, build_material, set_atmosphere
+- [Visual inspection loop](references/visual-inspection.md) — multi-angle feedback, defect checklist
+- [Environment composition](references/environment-composition.md) — spatial planning, layering, scale anchors
+- [Materials & lighting](references/materials-and-lighting.md) — numeric Principled BSDF and lighting recipes
+- [Live-scene safety](references/live-scene-safety.md) — checklist for editing a user's open scene
+- [Blender compatibility](references/blender-compatibility.md) — 3.6 → 5.x and headless notes
+- [Agent rules template](templates/AGENTS.md) — drop-in `AGENTS.md` / `CLAUDE.md` / `.cursorrules`
+- [Prompt templates](templates/prompts/) — 7 copy-paste task prompts (including full environments)
+- [Claude skill](claude/skill/shadevane/SKILL.md) — skill + bundled references + CLI fallback
+- [CHANGELOG](CHANGELOG.md) — release history
+- [CONTRIBUTING](CONTRIBUTING.md) — how to contribute tools, docs and fixes

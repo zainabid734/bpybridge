@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shadevane — drive a live Blender session from Claude, Codex or Cursor</title>
+  <meta name="description" content="Shadevane is an open-source MCP server that connects Claude, Codex, Cursor or any MCP agent to the Blender window you already have open — model, shade, light, render, inspect and export without uploading anything.">
+  <link rel="canonical" href="https://zainabid734.github.io/shadevane/">
+  <meta name="theme-color" content="#0c0e11">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Shadevane">
+  <meta property="og:title" content="Shadevane — steer a live Blender session from your AI agent">
+  <meta property="og:description" content="Open-source MCP server for Blender. 26 tools, zero dependencies, localhost-only. Let Claude, Codex or Cursor model, shade, light and render inside the scene you already have open.">
+  <meta property="og:url" content="https://zainabid734.github.io/shadevane/">
+  <meta property="og:image" content="https://zainabid734.github.io/shadevane/assets/medieval-village-refined.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Shadevane — steer a live Blender session from your AI agent">
+  <meta name="twitter:description" content="Open-source MCP server for Blender. 26 tools, zero dependencies, localhost-only.">
+  <meta name="twitter:image" content="https://zainabid734.github.io/shadevane/assets/medieval-village-refined.webp">
+
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Shadevane",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Windows, macOS, Linux",
+    "description": "Open-source MCP server that connects AI agents to a live Blender session.",
+    "url": "https://zainabid734.github.io/shadevane/",
+    "codeRepository": "https://github.com/zainabid734/shadevane",
+    "license": "https://github.com/zainabid734/shadevane/blob/main/LICENSE",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#top" aria-label="Shadevane home">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <defs>
+            <linearGradient id="logo-bg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ff9a3c"/>
+              <stop offset="1" stop-color="#e8630a"/>
+            </linearGradient>
+          </defs>
+          <rect x="3" y="3" width="58" height="58" rx="14" fill="url(#logo-bg)"/>
+          <polygon points="32,12.5 47.5,23 32,33.5 16.5,23" fill="#fff8ec"/>
+          <polygon points="16.5,23 32,33.5 32,54.5 16.5,44" fill="#ffd9ad"/>
+          <polygon points="47.5,23 47.5,44 32,54.5 32,33.5" fill="#f7b06a"/>
+        </svg>
+        Shadevane
+      </a>
+
+      <nav class="nav-links" id="nav-links" aria-label="Primary">
+        <a href="#gallery">Gallery</a>
+        <a href="#how">How it works</a>
+        <a href="#tools">Tools</a>
+        <a href="#install">Install</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm" href="https://github.com/zainabid734/shadevane" target="_blank" rel="noopener">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+          GitHub
+        </a>
+        <a class="btn btn-primary btn-sm" href="#install">Get started</a>
+        <button class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav-links">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" id="top">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Open-source MCP server for Blender · MIT</p>
+          <h1>Steer a <em>live Blender session</em> from your AI agent.</h1>
+          <p class="hero-sub">
+            Shadevane connects Claude, Codex, Cursor or any MCP client to the Blender window you already
+            have open. Your agent models, shades, lights, renders — then looks at its own work from
+            several angles and fixes what it sees. Nothing is uploaded. Everything stays on your machine.
+          </p>
+          <div class="hero-ctas">
+            <a class="btn btn-primary" href="#install">Get started</a>
+            <a class="btn btn-ghost" href="https://github.com/zainabid734/shadevane" target="_blank" rel="noopener">
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+              Star on GitHub
+            </a>
+          </div>
+          <div class="hero-stats">
+            <div class="stat"><b>26</b><span>tools</span></div>
+            <div class="stat"><b>0</b><span>dependencies</span></div>
+            <div class="stat"><b>47</b><span>e2e checks</span></div>
+            <div class="stat"><b>MIT</b><span>license</span></div>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <span class="corner tl"></span><span class="corner tr"></span>
+          <span class="corner bl"></span><span class="corner br"></span>
+          <figure class="shot">
+            <img src="assets/medieval-village-refined.webp" width="1100" height="688" alt="A detailed medieval European village street rendered in Blender: timber-framed houses, market stalls, lanterns, a fountain and a clock-topped gatehouse." fetchpriority="high">
+            <figcaption class="shot-caption">
+              <span><span class="dot"></span>Rendered live in Blender by Codex · gpt-6-luna</span>
+              <span class="shot-tag">0 manual clicks</span>
+            </figcaption>
+          </figure>
+          <div class="hero-log" aria-label="Example tool calls from one refinement pass">
+            <div class="log-row"><code>render_multiview</code><span>3 angles</span><b>3 inline images</b></div>
+            <div class="log-row"><code>validate_scene</code><span>floating + clipping</span><b>2 fixed</b></div>
+            <div class="log-row"><code>set_atmosphere</code><span>"dusk"</span><b>world + sun</b></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Clients -->
+    <div class="clients">
+      <div class="container">
+        <div class="clients-inner">
+          <span class="clients-label">Works with</span>
+          <div class="clients-list">
+            <span>Claude Desktop</span><span>Claude Code</span><span>Codex CLI</span><span>Cursor</span><span>Antigravity</span><span>Windsurf</span><span>Cline</span><span>Zed</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gallery -->
+    <section class="section" id="gallery">
+      <div class="container">
+        <div class="section-head split reveal">
+          <div>
+            <p class="eyebrow">Proof, not promises</p>
+            <h2>One sentence in. A world out.</h2>
+          </div>
+          <p>
+            These renders were made by Codex driving a live Blender session through Shadevane — no manual
+            modelling, no clicks. The first two are blocking passes from a single short prompt. The third is
+            the refined pass after multi-angle visual inspection and the quality tools.
+          </p>
+        </div>
+
+        <div class="gallery-grid reveal">
+          <figure class="tile big">
+            <img src="assets/abandoned-village-street.webp" width="1440" height="900" loading="lazy" alt="Abandoned village street at dusk with brick patches, boarded windows, puddles and a parked car.">
+            <figcaption>
+              <b>Abandoned village street</b>
+              Initial blocking pass from: <em>“Create a completely different environment, such as an abandoned village street.”</em>
+            </figcaption>
+          </figure>
+          <figure class="tile">
+            <img src="assets/abandoned-bedroom.webp" width="1280" height="900" loading="lazy" alt="Abandoned bedroom interior with a green bed, brick reveal, window light, desk and scattered papers.">
+            <figcaption>
+              <b>Abandoned bedroom</b>
+              Initial pass from a short environment prompt — warm wood, brick reveal and window light.
+            </figcaption>
+          </figure>
+          <div class="tile loop-card">
+            <span class="loop-label">The loop</span>
+            <ol class="loop-steps">
+              <li><span>01</span>Blocking pass from one short prompt</li>
+              <li><span>02</span>Render several angles, return inline images</li>
+              <li><span>03</span>Look, list concrete defects, fix them</li>
+              <li><span>04</span>Refine until the render holds up</li>
+            </ol>
+            <p class="loop-note">The refined medieval village above is step 04.</p>
+          </div>
+        </div>
+        <p class="gallery-note">
+          The loop is the point: build a blocking pass, render several angles, actually look at the images,
+          list concrete defects, fix them, render again. Shadevane ships the references and agent rules that
+          teach this workflow out of the box.
+        </p>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section class="section" id="how">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow">Architecture</p>
+          <h2>Small, local, and hard to break.</h2>
+          <p>
+            A single-file MCP server with no dependencies, a Blender add-on that respects the main thread,
+            and a private discovery file. That is the whole system.
+          </p>
+        </div>
+
+        <div class="flow">
+          <ol class="steps reveal">
+            <li>
+              <h3>Your agent connects over MCP stdio</h3>
+              <p>
+                Any MCP-capable client launches <code>shadevane_mcp_server.py</code> — pure Python standard
+                library, zero dependencies. No install step, no virtualenv, no network.
+              </p>
+            </li>
+            <li>
+              <h3>The add-on listens on localhost only</h3>
+              <p>
+                The Blender add-on runs a tiny HTTP JSON-RPC server on <code>127.0.0.1</code> (port 9876, or
+                the next free one) and writes a private discovery file with a random per-session token.
+              </p>
+            </li>
+            <li>
+              <h3>Every request runs on Blender's main thread</h3>
+              <p>
+                Socket threads never touch <code>bpy</code>. Jobs queue up and a persistent
+                <code>bpy.app.timers</code> pump executes them one at a time — so Blender stays responsive
+                while you keep working in the viewport.
+              </p>
+            </li>
+            <li>
+              <h3>The agent builds, renders, looks, and fixes</h3>
+              <p>
+                <code>render_image</code> and <code>render_multiview</code> return pictures straight into the
+                agent's context. <code>validate_scene</code> catches floating and intersecting objects;
+                <code>create_checkpoint</code> snapshots the <code>.blend</code> before risky edits.
+              </p>
+            </li>
+          </ol>
+
+          <figure class="diagram reveal">
+            <svg viewBox="0 0 520 340" role="img" aria-label="Diagram: AI agent talks MCP over stdio to the Shadevane MCP server, which talks HTTP JSON-RPC with a session token to the Blender add-on, which queues jobs onto Blender's main thread.">
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#e58a3a"/>
+                </marker>
+              </defs>
+
+              <g font-family="Sora, Segoe UI, sans-serif">
+                <rect x="34" y="14" width="452" height="58" rx="12" fill="#1a1f28" stroke="rgba(255,255,255,0.15)"/>
+                <text x="54" y="40" font-size="14" font-weight="600" fill="#eef1f5">AI agent</text>
+                <text x="54" y="58" font-size="11.5" fill="#98a2ad">Claude Desktop · Claude Code · Codex · Cursor · any MCP client</text>
+
+                <rect x="34" y="100" width="452" height="58" rx="12" fill="#1a1f28" stroke="rgba(255,255,255,0.15)"/>
+                <text x="54" y="126" font-size="14" font-weight="600" fill="#eef1f5">shadevane_mcp_server.py</text>
+                <text x="54" y="144" font-size="11.5" fill="#98a2ad">one file · pure Python stdlib · 26 tools</text>
+
+                <rect x="34" y="186" width="452" height="58" rx="12" fill="#1a1f28" stroke="rgba(255,255,255,0.15)"/>
+                <text x="54" y="212" font-size="14" font-weight="600" fill="#eef1f5">Shadevane add-on</text>
+                <text x="54" y="230" font-size="11.5" fill="#98a2ad">127.0.0.1:9876 · per-session token · job queue</text>
+
+                <rect x="34" y="272" width="452" height="54" rx="12" fill="rgba(229,138,58,0.12)" stroke="rgba(229,138,58,0.4)"/>
+                <text x="54" y="296" font-size="14" font-weight="600" fill="#f2a45e">Blender main thread</text>
+                <text x="54" y="313" font-size="11.5" fill="#98a2ad">bpy.app.timers pump → meshes, materials, renders</text>
+              </g>
+
+              <g stroke="#e58a3a" stroke-width="1.4" marker-end="url(#arrow)" opacity="0.9">
+                <line x1="260" y1="74" x2="260" y2="96"/>
+                <line x1="260" y1="160" x2="260" y2="182"/>
+                <line x1="260" y1="246" x2="260" y2="268"/>
+              </g>
+
+              <g font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#6e7985" text-anchor="end">
+                <text x="248" y="90">MCP · stdio</text>
+                <text x="248" y="176">HTTP JSON-RPC · X-Bridge-Token</text>
+                <text x="248" y="262">main-thread queue</text>
+              </g>
+            </svg>
+            <figcaption>One local hop, one token, one main thread. No cloud, no queue service, no uploads.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tools -->
+    <section class="section" id="tools">
+      <div class="container">
+        <div class="section-head split reveal">
+          <div>
+            <p class="eyebrow">Toolbox</p>
+            <h2>26 tools that cover the whole loop.</h2>
+          </div>
+          <p>
+            High-level tools for the things agents do constantly, an escape hatch for everything else.
+            <code class="inline-code">run_python</code> can even be disabled in the add-on preferences if you
+            want a fixed, sandboxed tool surface.
+          </p>
+        </div>
+
+        <div class="tools-grid reveal">
+          <div class="tool-group">
+            <h3>Inspect</h3>
+            <ul>
+              <li><code>get_scene_info</code><span>Objects, transforms, materials, modifiers, collections, render settings</span></li>
+              <li><code>ping</code><span>Connection check: bridge version, Blender version, open file</span></li>
+              <li><code>get_request_history</code><span>Audit recent mutating calls before retrying a batch</span></li>
+            </ul>
+          </div>
+          <div class="tool-group">
+            <h3>Model</h3>
+            <ul>
+              <li><code>create_primitive</code><span>Cube, sphere, cylinder, cone, plane, torus, monkey — with transform</span></li>
+              <li><code>modify_object</code><span>Location, rotation, scale, rename, visibility, smooth shading</span></li>
+              <li><code>add_modifier</code><span>SUBSURF, BEVEL, ARRAY, SOLIDIFY, MIRROR, BOOLEAN and more</span></li>
+              <li><code>delete_objects</code><span>Delete by name, optionally with children</span></li>
+              <li><code>select_objects</code><span>Select objects and set the active object</span></li>
+            </ul>
+          </div>
+          <div class="tool-group">
+            <h3>Shade &amp; light</h3>
+            <ul>
+              <li><code>create_material</code><span>Principled BSDF: colour, metallic, roughness, emission, alpha, IOR, coat</span></li>
+              <li><code>build_material</code><span>11 procedural presets — plaster, wood, rust, asphalt, brick, glass, puddle</span></li>
+              <li><code>assign_material</code><span>Assign an existing material to an object</span></li>
+              <li><code>add_light</code><span>POINT, SUN, SPOT or AREA with energy, colour, size and look_at</span></li>
+              <li><code>set_atmosphere</code><span>Six mood presets: dusk, overcast, daylight, golden hour, neon night, abandoned</span></li>
+            </ul>
+          </div>
+          <div class="tool-group">
+            <h3>Stage &amp; render</h3>
+            <ul>
+              <li><code>create_camera</code><span>Camera aimed via look_at or rotation, with focal length</span></li>
+              <li><code>set_render_settings</code><span>Engine, resolution, samples, transparency, frames, world</span></li>
+              <li><code>render_image</code><span>Still render; include_image returns the picture to the model</span></li>
+              <li><code>render_multiview</code><span>Up to 7 angles in one call with inline image blocks</span></li>
+              <li><code>get_viewport_screenshot</code><span>What you see in the 3D viewport (GUI mode)</span></li>
+            </ul>
+          </div>
+          <div class="tool-group">
+            <h3>Quality</h3>
+            <ul>
+              <li><code>validate_scene</code><span>Floating objects, intersections, missing materials, degenerate scale</span></li>
+              <li><code>scatter_objects</code><span>Seeded placement with raycast snapping, spacing, jitter, linked instances</span></li>
+            </ul>
+          </div>
+          <div class="tool-group">
+            <h3>Safety &amp; delivery</h3>
+            <ul>
+              <li><code>create_checkpoint</code><span>Save a .blend snapshot copy without changing the open scene</span></li>
+              <li><code>list_checkpoints</code><span>Session snapshots with existence and size</span></li>
+              <li><code>export_scene</code><span>glb, gltf, fbx, obj, stl — whole scene or selection</span></li>
+              <li><code>import_scene</code><span>glb, gltf, fbx, obj, stl</span></li>
+              <li><code>save_blend</code><span>Save As or save in place</span></li>
+            </ul>
+          </div>
+          <div class="tool-group">
+            <h3>Escape hatch</h3>
+            <ul>
+              <li><code>run_python</code><span>Arbitrary Python on Blender's main thread; stdout and result captured</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Install -->
+    <section class="section" id="install">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow">Quick start</p>
+          <h2>Two installs and one restart.</h2>
+          <p>
+            Add the add-on to Blender, register the MCP server with your agent, then open Blender. That's it —
+            no ports to configure, no tokens to copy.
+          </p>
+        </div>
+
+        <div class="install-grid">
+          <div class="reveal">
+            <div class="install-step">
+              <h3><span class="num">01</span> Install the Blender add-on</h3>
+              <p>
+                Download <a href="https://github.com/zainabid734/shadevane/releases/latest" target="_blank" rel="noopener">shadevane-0.5.0.zip</a>
+                and in Blender go to <b>Edit → Preferences → Add-ons → Install…</b>, then enable <b>Shadevane</b>.
+                Or let the script find Blender and do it for you:
+              </p>
+              <div class="code">
+                <div class="code-head">
+                  <span>terminal</span>
+                  <button class="copy-btn" data-copy="cmd-addon" type="button">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h1"/></svg>
+                    Copy
+                  </button>
+                </div>
+                <pre id="cmd-addon"><span class="c"># build the zip and install it into Blender</span>
+python scripts/install_addon.py</pre>
+              </div>
+            </div>
+
+            <div class="install-step">
+              <h3><span class="num">02</span> Register the MCP server</h3>
+              <p>
+                Pick your client in the panel — or run <code class="inline-code">python scripts/install_mcp.py --client all</code>
+                to register every agent installed on your machine.
+              </p>
+            </div>
+
+            <div class="install-step">
+              <h3><span class="num">03</span> Verify the connection</h3>
+              <p>With Blender open and the add-on enabled, this should print your Blender version:</p>
+              <div class="code">
+                <div class="code-head">
+                  <span>terminal</span>
+                  <button class="copy-btn" data-copy="cmd-check" type="button">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h1"/></svg>
+                    Copy
+                  </button>
+                </div>
+                <pre id="cmd-check">python mcp_server/shadevane_mcp_server.py --check</pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="reveal">
+            <div class="tabs">
+              <div class="tab-list" role="tablist" aria-label="MCP client setup">
+                <button class="tab" role="tab" id="tab-claude-code" aria-controls="panel-claude-code" aria-selected="true" type="button">Claude Code</button>
+                <button class="tab" role="tab" id="tab-codex" aria-controls="panel-codex" aria-selected="false" tabindex="-1" type="button">Codex</button>
+                <button class="tab" role="tab" id="tab-claude-desktop" aria-controls="panel-claude-desktop" aria-selected="false" tabindex="-1" type="button">Claude Desktop</button>
+                <button class="tab" role="tab" id="tab-cursor" aria-controls="panel-cursor" aria-selected="false" tabindex="-1" type="button">Cursor</button>
+              </div>
+
+              <div class="tab-panel" role="tabpanel" id="panel-claude-code" aria-labelledby="tab-claude-code">
+                <p>One command adds the server to your user scope. Replace the path with your local clone.</p>
+                <div class="code">
+                  <div class="code-head">
+                    <span>terminal</span>
+                    <button class="copy-btn" data-copy="cmd-claude-code" type="button">
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h1"/></svg>
+                      Copy
+                    </button>
+                  </div>
+                  <pre id="cmd-claude-code">claude mcp add --scope user shadevane -- \
+  python "C:/path/to/shadevane/mcp_server/shadevane_mcp_server.py"</pre>
+                </div>
+                <p>Prefer the plugin? It installs the server and the Shadevane skill together:</p>
+                <div class="code">
+                  <div class="code-head">
+                    <span>terminal</span>
+                    <button class="copy-btn" data-copy="cmd-claude-plugin" type="button">
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h1"/></svg>
+                      Copy
+                    </button>
+                  </div>
+                  <pre id="cmd-claude-plugin">claude plugin marketplace add "C:/path/to/shadevane/claude/plugin"
+claude plugin install shadevane@shadevane</pre>
+                </div>
+              </div>
+
+              <div class="tab-panel" role="tabpanel" id="panel-codex" aria-labelledby="tab-codex" hidden>
+                <p>Add this to <code>~/.codex/config.toml</code>. The longer timeout keeps big Cycles renders from being cut off.</p>
+                <div class="code">
+                  <div class="code-head">
+                    <span>~/.codex/config.toml</span>
+                    <button class="copy-btn" data-copy="cmd-codex" type="button">
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h1"/></svg>
+                      Copy
+                    </button>
+                  </div>
+                  <pre id="cmd-codex"><span class="k">[mcp_servers.shadevane]</span>
+command = <span class="s">"py"</span>
+args = [<span class="s">"-3"</span>, <span class="s">"C:/path/to/shadevane/mcp_server/shadevane_mcp_server.py"</span>]
+startup_timeout_sec = 30
+tool_timeout_sec = 900</pre>
+                </div>
+              </div>
+
+              <div class="tab-panel" role="tabpanel" id="panel-claude-desktop" aria-labelledby="tab-claude-desktop" hidden>
+                <p>Add this to <code>claude_desktop_config.json</code> and fully restart Claude Desktop.</p>
+                <div class="code">
+                  <div class="code-head">
+                    <span>claude_desktop_config.json</span>
+                    <button class="copy-btn" data-copy="cmd-claude-desktop" type="button">
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h1"/></svg>
+                      Copy
+                    </button>
+                  </div>
+                  <pre id="cmd-claude-desktop">{
+  <span class="s">"mcpServers"</span>: {
+    <span class="s">"shadevane"</span>: {
+      <span class="s">"command"</span>: <span class="s">"py"</span>,
+      <span class="s">"args"</span>: [<span class="s">"-3"</span>, <span class="s">"C:/path/to/shadevane/mcp_server/shadevane_mcp_server.py"</span>]
+    }
+  }
+}</pre>
+                </div>
+              </div>
+
+              <div class="tab-panel" role="tabpanel" id="panel-cursor" aria-labelledby="tab-cursor" hidden>
+                <p>Add this to <code>~/.cursor/mcp.json</code> (or <code>.cursor/mcp.json</code> in a project).</p>
+                <div class="code">
+                  <div class="code-head">
+                    <span>~/.cursor/mcp.json</span>
+                    <button class="copy-btn" data-copy="cmd-cursor" type="button">
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h1"/></svg>
+                      Copy
+                    </button>
+                  </div>
+                  <pre id="cmd-cursor">{
+  <span class="s">"mcpServers"</span>: {
+    <span class="s">"shadevane"</span>: {
+      <span class="s">"command"</span>: <span class="s">"py"</span>,
+      <span class="s">"args"</span>: [<span class="s">"-3"</span>, <span class="s">"C:/path/to/shadevane/mcp_server/shadevane_mcp_server.py"</span>]
+    }
+  }
+}</pre>
+                </div>
+              </div>
+            </div>
+            <p class="gallery-note">On macOS and Linux use <code class="inline-code">python3</code> instead of <code class="inline-code">py -3</code>. Ready-made snippets for every client live in <a href="https://github.com/zainabid734/shadevane/tree/main/configs" target="_blank" rel="noopener">configs/</a>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Safety -->
+    <section class="section" id="safety">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow">Safety model</p>
+          <h2>It touches your Blender. It doesn't touch the internet.</h2>
+        </div>
+
+        <div class="safety-grid reveal">
+          <div class="safety-item">
+            <span class="idx">01 / network</span>
+            <h3>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+              Localhost only
+            </h3>
+            <p>The bridge binds <code class="inline-code">127.0.0.1</code> and nothing else. There is no tunnel, no reverse proxy and no remote mode to misconfigure.</p>
+          </div>
+          <div class="safety-item">
+            <span class="idx">02 / auth</span>
+            <h3>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg>
+              Per-session token
+            </h3>
+            <p>Every launch generates a random token written to a private discovery file (chmod 0600 on POSIX). Requests without it are rejected with 401.</p>
+          </div>
+          <div class="safety-item">
+            <span class="idx">03 / privacy</span>
+            <h3>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/></svg>
+              Nothing leaves your machine
+            </h3>
+            <p>Zero third-party dependencies, no telemetry, no asset downloads. Your scene is never uploaded anywhere — the agent only sees what you ask it to render.</p>
+          </div>
+          <div class="safety-item">
+            <span class="idx">04 / control</span>
+            <h3>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4L19 6"/></svg>
+              Checkpoints and an audit trail
+            </h3>
+            <p><code class="inline-code">create_checkpoint</code> saves a <code class="inline-code">.blend</code> snapshot copy before risky edits, <code class="inline-code">get_request_history</code> lists what changed, and <code class="inline-code">run_python</code> can be switched off entirely in the add-on preferences.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow">Questions</p>
+          <h2>Frequently asked.</h2>
+        </div>
+
+        <div class="faq reveal">
+          <details open>
+            <summary>Is there a tool that connects Blender with Codex or Cursor?</summary>
+            <p>
+              Yes — Shadevane is an open-source MCP server that connects a live Blender session to Codex,
+              Cursor, Claude, Antigravity or any MCP-capable agent. The agent works inside the Blender window
+              you already have open: modelling, materials, lighting, rendering with inline previews, and
+              export. It runs localhost-only with a per-session token and has zero dependencies.
+            </p>
+          </details>
+          <details>
+            <summary>Does it work with Blender 4.x or 5.x?</summary>
+            <p>
+              Blender 3.6 and newer is supported. CI runs the full 47-check end-to-end suite on Blender 4.0.2,
+              4.2.3, 4.5.0 and 5.0.1. In headless environments use Cycles — EEVEE needs an OpenGL context.
+            </p>
+          </details>
+          <details>
+            <summary>Does it upload my scene or need internet?</summary>
+            <p>
+              No. The bridge binds 127.0.0.1 only, requires a random per-session token, and neither the
+              add-on nor the MCP server has any external network dependency. Nothing is sent anywhere except
+              the renders you explicitly request, which go to your own agent as inline images.
+            </p>
+          </details>
+          <details>
+            <summary>Which AI clients work with it?</summary>
+            <p>
+              Anything that speaks MCP over stdio: Claude Desktop, Claude Code, Codex CLI, Cursor,
+              Antigravity, Windsurf, Cline, Zed and others. Ready-made config snippets for the common ones
+              are in the <a href="https://github.com/zainabid734/shadevane/tree/main/configs" target="_blank" rel="noopener">configs folder</a>.
+            </p>
+          </details>
+          <details>
+            <summary>Is it free?</summary>
+            <p>
+              Yes. Shadevane is MIT-licensed and free forever. You bring your own AI client and Blender;
+              there is no account, no cloud service and no paid tier.
+            </p>
+          </details>
+          <details>
+            <summary>I installed an older version (BpyBridge or Blender Agent Bridge) — how do I switch?</summary>
+            <p>
+              Run <code class="inline-code">python scripts/install_addon.py</code> (it disables the old add-on
+              automatically to avoid port 9876 conflicts), then
+              <code class="inline-code">python scripts/install_mcp.py --client all</code>, and fully restart
+              your agents. The MCP alias is now <code class="inline-code">shadevane</code>; the server still
+              reads the legacy discovery files and env vars as fallbacks during migration.
+            </p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="cta">
+      <div class="container reveal">
+        <p class="eyebrow">Open Blender</p>
+        <h2>Ask your agent to build something.</h2>
+        <p>
+          Install the add-on, register the server, and watch a blocking pass appear in the viewport you
+          already have open — then let the agent look at it and iterate.
+        </p>
+        <div class="cta-actions">
+          <a class="btn btn-primary" href="#install">Get started</a>
+          <a class="btn btn-ghost" href="https://github.com/zainabid734/shadevane" target="_blank" rel="noopener">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+            View on GitHub
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div>
+          <div class="footer-brand">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <rect x="3" y="3" width="58" height="58" rx="14" fill="#e58a3a"/>
+              <polygon points="32,12.5 47.5,23 32,33.5 16.5,23" fill="#fff8ec"/>
+              <polygon points="16.5,23 32,33.5 32,54.5 16.5,44" fill="#ffd9ad"/>
+              <polygon points="47.5,23 47.5,44 32,54.5 32,33.5" fill="#f7b06a"/>
+            </svg>
+            Shadevane
+          </div>
+          <p style="margin-top:10px; max-width:34ch;">Steer a live Blender session from your AI agent.</p>
+        </div>
+        <nav class="footer-links" aria-label="Footer">
+          <a href="https://github.com/zainabid734/shadevane" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/zainabid734/shadevane#readme" target="_blank" rel="noopener">README</a>
+          <a href="https://github.com/zainabid734/shadevane/releases" target="_blank" rel="noopener">Releases</a>
+          <a href="https://github.com/zainabid734/shadevane/issues" target="_blank" rel="noopener">Issues</a>
+          <a href="https://github.com/zainabid734/shadevane/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+          <a href="llms.txt">llms.txt</a>
+        </nav>
+        <div class="footer-legal">
+          <span>© <span id="year">2026</span> Shadevane · MIT licensed · built for the Blender community.</span>
+          <span>Independent project — not affiliated with or endorsed by the Blender Foundation. Blender is a registered trademark of the Blender Foundation.</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/site.js" defer></script>
+</body>
+</html>
