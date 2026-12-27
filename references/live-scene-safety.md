@@ -1,6 +1,6 @@
 # Live-scene safety checklist
 
-BpyBridge drives **the user's open Blender window**, not a throw-away background file. Treat the
+Shadevane drives **the user's open Blender window**, not a throw-away background file. Treat the
 scene as shared property. Follow this checklist on every task.
 
 ## Before changing anything

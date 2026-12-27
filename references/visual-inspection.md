@@ -1,7 +1,7 @@
 # Visual inspection loop
 
 The single biggest quality gain in agent-driven Blender work is **looking at the result from more
-than one angle before calling it done**. BpyBridge returns renders as inline MCP image blocks, so
+than one angle before calling it done**. Shadevane returns renders as inline MCP image blocks, so
 the agent can actually see what it built and fix problems instead of guessing.
 
 ## Which tool to use

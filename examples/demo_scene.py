@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Demo: build a small studio scene in a running Blender purely through the bridge.
 
-Prerequisite: Blender is open with the BpyBridge add-on enabled
+Prerequisite: Blender is open with the Shadevane add-on enabled
 (the bridge auto-starts).
 
     python examples/demo_scene.py
@@ -29,7 +29,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def connect():
     """Find the bridge via its discovery file; returns (base_url, token)."""
-    path = os.path.join(tempfile.gettempdir(), "bpybridge.json")
+    path = os.path.join(tempfile.gettempdir(), "shadevane.json")
     with open(path, "r", encoding="utf-8") as fh:
         disc = json.load(fh)
     return f"http://127.0.0.1:{int(disc['port'])}", disc.get("token")

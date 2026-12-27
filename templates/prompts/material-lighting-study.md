@@ -5,7 +5,7 @@
 **Prompt to paste:**
 
 ```text
-Using the bpybridge tools, set up three identical spheres on a neutral matte floor and
+Using the shadevane tools, set up three identical spheres on a neutral matte floor and
 give them brushed gold, frosted glass and glowing mint materials. Light the row with a
 soft 3-point studio setup, render a cheap preview with include_image=true, look at it,
 then improve the roughness/lighting based on what you see and render a final image.

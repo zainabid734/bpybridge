@@ -5,7 +5,7 @@
 **Prompt to paste:**
 
 ```text
-Use the bpybridge tools to build a studio product scene on a dark floor:
+Use the shadevane tools to build a studio product scene on a dark floor:
 a crimson sphere on a beveled pedestal, a gold torus ring, a cobalt beveled cube
 and a glowing mint orb. Light it with a warm key, cool fill and soft rim light,
 then render a preview and show me.

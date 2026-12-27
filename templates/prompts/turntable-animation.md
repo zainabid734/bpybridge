@@ -5,7 +5,7 @@
 **Prompt to paste:**
 
 ```text
-Use the bpybridge tools to build a simple hero object (a beveled rounded cube on a dark
+Use the shadevane tools to build a simple hero object (a beveled rounded cube on a dark
 pedestal with a metallic material), then animate a smooth 360° camera orbit around it over
 120 frames at 24 fps using run_python with keyframe_insert and linear interpolation.
 Set the frame range and camera, preview frame 1 and frame 60 with render_image,

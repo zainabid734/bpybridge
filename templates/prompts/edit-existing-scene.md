@@ -5,7 +5,7 @@
 **Prompt to paste:**
 
 ```text
-Inspect my currently open Blender scene with the bpybridge tools first and tell me what
+Inspect my currently open Blender scene with the shadevane tools first and tell me what
 is in it. Then, without deleting or overwriting any of my existing objects, add a small
 brass desk lamp on the table, light it softly, and show me a cheap preview render.
 Do not save over my .blend file; if you need to save, use a new path and tell me.

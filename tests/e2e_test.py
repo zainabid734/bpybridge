@@ -30,7 +30,7 @@ import build_addon  # noqa: E402
 import install_addon  # noqa: E402
 import install_mcp  # noqa: E402
 
-DISCOVERY = Path(tempfile.gettempdir()) / "bpybridge.json"
+DISCOVERY = Path(tempfile.gettempdir()) / "shadevane.json"
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -135,7 +135,7 @@ def main(argv=None):
 
     blender = install_addon.find_blender(args.blender)
     zip_path = build_addon.build()
-    work = Path(tempfile.mkdtemp(prefix="bpybridge-e2e-"))
+    work = Path(tempfile.mkdtemp(prefix="shadevane-e2e-"))
     stop_file = work / "stop"
     print(f"Blender : {blender}\nZip     : {zip_path}\nWork dir: {work}\n")
 
@@ -169,9 +169,9 @@ def main(argv=None):
     base = f"http://127.0.0.1:{port}"
     print(f"Bridge  : {base} (token {'set' if discovery.get('token') else 'unset'})\n")
 
-    mcp_env = {k: v for k, v in os.environ.items() if not k.startswith("BPYBRIDGE")}
+    mcp_env = {k: v for k, v in os.environ.items() if not k.startswith("SHADEVANE")}
     py_cmd, py_extra = install_mcp.pick_python()
-    mcp = McpClient([py_cmd, *py_extra, str(ROOT / "mcp_server" / "bpybridge_mcp_server.py")], env=mcp_env)
+    mcp = McpClient([py_cmd, *py_extra, str(ROOT / "mcp_server" / "shadevane_mcp_server.py")], env=mcp_env)
 
     results = []
 
@@ -197,7 +197,7 @@ def main(argv=None):
         resp = mcp.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "e2e", "version": "1.0"}})
         res = resp["result"]
         assert res["protocolVersion"] == "2025-06-18", res
-        assert res["serverInfo"]["name"] == "bpybridge", res
+        assert res["serverInfo"]["name"] == "shadevane", res
         assert "tools" in res["capabilities"], res
         mcp.notify("notifications/initialized")
         return res["serverInfo"]["version"]
@@ -361,7 +361,7 @@ def main(argv=None):
 
     def t_engine_aliases():
         code = (
-            "from bpybridge import ops\n"
+            "from shadevane import ops\n"
             "result = {k: ops._resolve_engine(k) for k in ('EEVEE', 'CYCLES', 'WORKBENCH')}\n"
         )
         data = jdata(tool("run_python", {"code": code}))
@@ -476,7 +476,7 @@ def main(argv=None):
     def t_export_relative():
         data = jdata(tool("export_scene", {"filepath": "e2e_relative_export.glb"}))
         p = Path(data["filepath"])
-        assert p.is_absolute() and p.exists() and p.parent.name == "bpybridge", data
+        assert p.is_absolute() and p.exists() and p.parent.name == "shadevane", data
         assert p.suffix == ".glb", data
         p.unlink(missing_ok=True)
         return "relative path resolved into output folder"
@@ -599,13 +599,13 @@ def main(argv=None):
 
     def t_set_atmosphere():
         data = jdata(tool("set_atmosphere", {"preset": "abandoned", "fog_density": 0.01, "exposure": -0.2}))
-        assert data["preset"] == "abandoned" and data["sun"]["name"] == "BpyBridgeAtmosSun", data
+        assert data["preset"] == "abandoned" and data["sun"]["name"] == "ShadevaneAtmosSun", data
         assert data["fog"]["enabled"] is True and data["fog"]["density"] == 0.01, data
         assert data["exposure"] == -0.2, data
         again = jdata(tool("set_atmosphere", {"preset": "dusk", "create_fog": False}))
         assert again["preset"] == "dusk" and again["fog"]["enabled"] is False, again
         info = jdata(tool("get_scene_info", {"detail": "full"}))
-        suns = [o for o in info["objects"] if o["name"] == "BpyBridgeAtmosSun"]
+        suns = [o for o in info["objects"] if o["name"] == "ShadevaneAtmosSun"]
         assert len(suns) == 1, "duplicate atmosphere sun created"
         return "abandoned + dusk presets, single sun, haze toggled off"
 

@@ -1,8 +1,8 @@
 # Append this block to ~/.codex/config.toml (shared by the Codex app, CLI and IDE extension)
 
-[mcp_servers.bpybridge]
+[mcp_servers.shadevane]
 command = "python"
-args = ["C:/path/to/bpybridge/mcp_server/bpybridge_mcp_server.py"]
+args = ["C:/path/to/shadevane/mcp_server/shadevane_mcp_server.py"]
 startup_timeout_sec = 30   # generous start-up window (py launcher + first import)
 tool_timeout_sec = 900     # renders can take minutes; Codex's default is 60 s
 

@@ -5,7 +5,7 @@
 **Prompt to paste:**
 
 ```text
-Inspect my open scene with the bpybridge tools, list the objects and any obvious issues
+Inspect my open scene with the shadevane tools, list the objects and any obvious issues
 (missing materials, intersecting geometry, default names), then:
 1. Save the scene as a new .blend file at an absolute path you choose.
 2. Export the whole scene as GLB, and export just the hero object (select it first) as FBX.

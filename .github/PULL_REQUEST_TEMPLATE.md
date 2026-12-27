@@ -18,7 +18,7 @@
 - [ ] All `bpy` access stays on Blender's main thread (`@handler` in `ops.py`, not socket threads)
 - [ ] Compatible with Blender 3.6 → 5.x (version-specific APIs guarded with `bpy.app.version`)
 - [ ] Localhost-only binding and session-token security preserved; no token logged or echoed
-- [ ] README / `CONTRIBUTING.md` / `claude/skill/bpybridge/SKILL.md` updated if tools or behaviour changed
+- [ ] README / `CONTRIBUTING.md` / `claude/skill/shadevane/SKILL.md` updated if tools or behaviour changed
 - [ ] If generated bundles (`dist/`, `claude/mcpb/`) were rebuilt, note the command used:
 
 ```text

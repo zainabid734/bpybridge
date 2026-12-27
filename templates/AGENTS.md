@@ -1,4 +1,4 @@
-# BpyBridge agent rules (drop-in template)
+# Shadevane agent rules (drop-in template)
 
 > Copy this file into your project as `AGENTS.md` (Codex), `CLAUDE.md` (Claude Code),
 > `.cursorrules` (Cursor), or equivalent, and replace `<…>` placeholders with your paths.
@@ -6,10 +6,10 @@
 
 ## Connection
 
-- Blender must be open with the **BpyBridge** add-on enabled (N-panel → **BpyBridge** → *Bridge running*).
-- If `bpybridge` MCP tools are unavailable, check with:
-  `python <path/to/bpybridge>/mcp_server/bpybridge_mcp_server.py --check`
-  or use the CLI fallback: `python <path/to/bpybridge>/claude/skill/bpybridge/scripts/bpybridge_cli.py check`.
+- Blender must be open with the **Shadevane** add-on enabled (N-panel → **Shadevane** → *Bridge running*).
+- If `shadevane` MCP tools are unavailable, check with:
+  `python <path/to/shadevane>/mcp_server/shadevane_mcp_server.py --check`
+  or use the CLI fallback: `python <path/to/shadevane>/claude/skill/shadevane/scripts/shadevane_cli.py check`.
 - Never launch Blender yourself, and never expose or log the bridge session token.
 
 ## Mandatory workflow
@@ -51,14 +51,14 @@
 
 ## References (read when needed)
 
-- `<path/to/bpybridge>/references/tool-cookbook.md` — exact JSON shapes for all 26 tools
-- `<path/to/bpybridge>/references/advanced-tools.md` — validation, seeded scatter, procedural materials, atmosphere presets
-- `<path/to/bpybridge>/references/visual-inspection.md` — multi-angle feedback loop and defect checklist
-- `<path/to/bpybridge>/references/environment-composition.md` — spatial planning, layering and scale anchors
-- `<path/to/bpybridge>/references/materials-and-lighting.md` — numeric material & lighting recipes
-- `<path/to/bpybridge>/references/live-scene-safety.md` — shared-scene safety checklist
-- `<path/to/bpybridge>/references/blender-compatibility.md` — Blender 3.6 → 5.x and headless gotchas
-- `<path/to/bpybridge>/templates/prompts/` — copy-paste task prompts (including full environments)
+- `<path/to/shadevane>/references/tool-cookbook.md` — exact JSON shapes for all 26 tools
+- `<path/to/shadevane>/references/advanced-tools.md` — validation, seeded scatter, procedural materials, atmosphere presets
+- `<path/to/shadevane>/references/visual-inspection.md` — multi-angle feedback loop and defect checklist
+- `<path/to/shadevane>/references/environment-composition.md` — spatial planning, layering and scale anchors
+- `<path/to/shadevane>/references/materials-and-lighting.md` — numeric material & lighting recipes
+- `<path/to/shadevane>/references/live-scene-safety.md` — shared-scene safety checklist
+- `<path/to/shadevane>/references/blender-compatibility.md` — Blender 3.6 → 5.x and headless gotchas
+- `<path/to/shadevane>/templates/prompts/` — copy-paste task prompts (including full environments)
 
 ## Reporting back
 

@@ -1,6 +1,6 @@
 # Agent templates & prompt library
 
-Ready-to-use resources so AI agents drive BpyBridge reliably instead of improvising:
+Ready-to-use resources so AI agents drive Shadevane reliably instead of improvising:
 
 | File | What it's for |
 |---|---|

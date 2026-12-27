@@ -25,15 +25,15 @@ jobs:
 
       - name: MCP server CLI smoke test
         run: |
-          python mcp_server/bpybridge_mcp_server.py --version
+          python mcp_server/shadevane_mcp_server.py --version
           python scripts/build_addon.py
           python scripts/build_claude_bundles.py --no-pack
 
       - name: Verify plugin MCP config helper
         run: |
-          python claude/plugin/bpybridge/scripts/setup_mcp.py --check --platform win32
-          python claude/plugin/bpybridge/scripts/setup_mcp.py --print --platform darwin
-          python claude/plugin/bpybridge/scripts/setup_mcp.py --print --platform linux
+          python claude/plugin/shadevane/scripts/setup_mcp.py --check --platform win32
+          python claude/plugin/shadevane/scripts/setup_mcp.py --print --platform darwin
+          python claude/plugin/shadevane/scripts/setup_mcp.py --print --platform linux
 
   e2e:
     name: E2E tests (Blender ${{ matrix.blender }})

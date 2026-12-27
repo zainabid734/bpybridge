@@ -1,12 +1,12 @@
 # Prompt: complete environment with visual feedback loop
 
 Use for rooms, streets, outdoor scenes or game environments where layout and coherence matter.
-Replace the bracketed parts and paste into Codex, Claude, Cursor, or any agent with BpyBridge tools.
+Replace the bracketed parts and paste into Codex, Claude, Cursor, or any agent with Shadevane tools.
 
 ```text
 Build a complete [environment description, e.g. "cosy cluttered artist's studio with a large
 north-facing window, wooden desk, shelving, plants and a warm reading corner"] in my open Blender
-session using the bpybridge tools.
+session using the shadevane tools.
 
 First, do NOT edit the scene yet. Read references/environment-composition.md and
 references/visual-inspection.md if available, call get_scene_info and ping, then show me a short

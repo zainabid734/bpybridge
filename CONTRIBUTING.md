@@ -1,4 +1,4 @@
-# Contributing to BpyBridge
+# Contributing to Shadevane
 
 Thanks for wanting to help! Bug reports, fixes, new tools and documentation improvements are all
 welcome. This guide covers the few things you need to know.
@@ -17,8 +17,8 @@ welcome. This guide covers the few things you need to know.
 ## Getting set up
 
 ```bash
-git clone https://github.com/zainabid734/bpybridge.git
-cd bpybridge
+git clone https://github.com/zainabid734/shadevane.git
+cd shadevane
 
 python scripts/install_addon.py   # builds + installs the add-on into your local Blender
 python scripts/install_mcp.py     # registers the MCP server in the agents found on your machine
@@ -49,9 +49,9 @@ CI runs the same suite on Ubuntu with Blender 4.0.2, 4.2.3, 4.5.0 and 5.0.1 (see
 
 It takes three edits (plus a rebuild):
 
-1. **`blender_addon/bpybridge/ops.py`** — add a `@handler("your_tool")` function.
+1. **`blender_addon/shadevane/ops.py`** — add a `@handler("your_tool")` function.
    Raise `OpError("...")` for user-facing errors; return a JSON-serialisable dict.
-2. **`mcp_server/bpybridge_mcp_server.py`** — add the tool's schema entry to `TOOLS`
+2. **`mcp_server/shadevane_mcp_server.py`** — add the tool's schema entry to `TOOLS`
    (`name`, `description`, `inputSchema`). Descriptions are what the agent reads, so make them
    concrete and mention defaults.
 3. **`tests/e2e_test.py`** — add a `check("your tool ...", t_your_tool)` step.
@@ -62,13 +62,13 @@ It takes three edits (plus a rebuild):
    python scripts/build_claude_bundles.py            # needs npx; --no-pack skips the .mcpb pack step
    ```
 
-5. Update the tool table in `README.md` (and the tool list in `claude/skill/bpybridge/SKILL.md`).
+5. Update the tool table in `README.md` (and the tool list in `claude/skill/shadevane/SKILL.md`).
 
 ## Project layout
 
 ```
-blender_addon/bpybridge/   Blender add-on: bridge.py (HTTP + queue), ops.py (handlers), prefs.py, ui.py
-mcp_server/bpybridge_mcp_server.py      zero-dependency MCP stdio server + tool schemas
+blender_addon/shadevane/   Blender add-on: bridge.py (HTTP + queue), ops.py (handlers), prefs.py, ui.py
+mcp_server/shadevane_mcp_server.py      zero-dependency MCP stdio server + tool schemas
 references/                           tool cookbook, material/lighting & safety references for agents
 templates/                            drop-in AGENTS.md rules + copy-paste task prompts
 claude/                               Claude-native packages (skill, plugin, mcpb)
@@ -99,7 +99,7 @@ Please include:
 
 - Blender version (`blender --version`) and OS
 - which agent/client you used (Claude Desktop, Claude Code, Cursor, Codex, …)
-- the output of `python mcp_server/bpybridge_mcp_server.py --check`
+- the output of `python mcp_server/shadevane_mcp_server.py --check`
 - the tool call (or `run_python` snippet) and the full error text / traceback
 
 ## Security

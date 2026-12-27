@@ -20,10 +20,10 @@ def main():
 
     res = bpy.ops.preferences.addon_install(filepath=zip_path, overwrite=True)
     print("HARNESS install:", sorted(res), flush=True)
-    res = bpy.ops.preferences.addon_enable(module="bpybridge")
+    res = bpy.ops.preferences.addon_enable(module="shadevane")
     print("HARNESS enable:", sorted(res), flush=True)
 
-    import bpybridge.bridge as bridge
+    import shadevane.bridge as bridge
 
     port = bridge.start_server(require_token=True)
     print(f"HARNESS_READY port={port}", flush=True)

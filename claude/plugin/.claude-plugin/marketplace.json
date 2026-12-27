@@ -1,15 +1,15 @@
 {
-  "name": "bpybridge",
-  "description": "Claude Code plugin for BpyBridge: drive a live Blender session from Claude Code (18 MCP tools + a Blender skill).",
+  "name": "shadevane",
+  "description": "Claude Code plugin for Shadevane: drive a live Blender session from Claude Code (18 MCP tools + a Blender skill).",
   "owner": {
     "name": "Zain"
   },
   "plugins": [
     {
-      "name": "bpybridge",
-      "source": "./bpybridge",
-      "version": "0.4.0",
-      "description": "Drive a live Blender session from Claude Code: model, material, light, render and export 3D scenes through BpyBridge.",
+      "name": "shadevane",
+      "source": "./shadevane",
+      "version": "0.5.0",
+      "description": "Drive a live Blender session from Claude Code: model, material, light, render and export 3D scenes through Shadevane.",
       "keywords": [
         "blender",
         "3d",

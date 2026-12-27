@@ -1,10 +1,33 @@
 # Changelog
 
-All notable changes to BpyBridge are documented here.
+All notable changes to Shadevane are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.5.0] - 2026-12-27
+
+Project renamed from **BpyBridge** to **Shadevane** to give the tool a distinct,
+ownable studio identity (no name collisions with other Blender/MCP projects).
+
+### Changed
+
+- Renamed display name, repo slug, add-on package (`blender_addon/shadevane/`), MCP server
+  (`mcp_server/shadevane_mcp_server.py`), MCP client alias (`shadevane`), discovery file
+  (`%TEMP%/shadevane.json`), env vars (`SHADEVANE_URL` / `TOKEN` / `DEBUG`) and all Claude
+  skill/plugin/Desktop bundles.
+- `install_mcp.py` now registers the server under `shadevane`; `install_addon.py` disables
+  legacy `bpybridge` and `blender_agent_bridge` add-ons automatically to avoid port 9876 conflicts.
+- Updated README, `llms.txt`, `SECURITY.md`, `CONTRIBUTING.md`, CI, templates, references,
+  configs, examples and tests.
+
+### Compatibility
+
+- The MCP server still reads `bpybridge.json` and `blender-agent-bridge.json` discovery files
+  and `BPYBRIDGE_*` / `BLENDER_AGENT_BRIDGE_*` env vars as migration fallbacks.
+- Re-run `python scripts/install_mcp.py --client all`, install `shadevane-0.5.0.zip` in Blender,
+  and restart your agents to switch to the `shadevane` MCP alias.
 
 ## [0.4.0] - 2026-12-27
 
@@ -22,7 +45,7 @@ High-leverage quality tools for taking a blocking pass to a finished render (22 
   cracked plaster, weathered wood, rusty metal, asphalt, concrete, brick, fabric, foliage,
   dirty glass, puddle), with overrides and optional assignment.
 - **`set_atmosphere`** — six mood presets (`dusk`, `overcast`, `daylight`, `golden_hour`,
-  `neon_night`, `abandoned`) applying world colour/strength, a dedicated `BpyBridgeAtmosSun`,
+  `neon_night`, `abandoned`) applying world colour/strength, a dedicated `ShadevaneAtmosSun`,
   optional distance haze and exposure in one call.
 - **`references/advanced-tools.md`** — preset tables, exact JSON recipes and a combined workflow.
 
@@ -82,10 +105,10 @@ agent templates, references and community infrastructure added.
 
 ### Changed
 
-- Renamed display name, repo slug, add-on package (`blender_addon/bpybridge/`), MCP server file
-  (`mcp_server/bpybridge_mcp_server.py`), MCP client alias (`bpybridge`), discovery file
-  (`%TEMP%/bpybridge.json`), env vars (`BPYBRIDGE_URL` / `TOKEN` / `DEBUG`) and all Claude bundles.
-- `install_mcp.py` now registers the server under `bpybridge`; `install_addon.py` disables a
+- Renamed display name, repo slug, add-on package (`blender_addon/shadevane/`), MCP server file
+  (`mcp_server/shadevane_mcp_server.py`), MCP client alias (`shadevane`), discovery file
+  (`%TEMP%/shadevane.json`), env vars (`SHADEVANE_URL` / `TOKEN` / `DEBUG`) and all Claude bundles.
+- `install_mcp.py` now registers the server under `shadevane`; `install_addon.py` disables a
   legacy `blender_agent_bridge` add-on automatically to avoid port 9876 conflicts.
 
 ### Compatibility
@@ -93,7 +116,7 @@ agent templates, references and community infrastructure added.
 - The MCP server still reads the legacy `blender-agent-bridge.json` discovery file and
   `BLENDER_AGENT_BRIDGE_*` env vars as migration fallbacks.
 - Re-run `python scripts/install_mcp.py --client all` and restart your agents to switch to the
-  `bpybridge` MCP alias.
+  `shadevane` MCP alias.
 
 ## [0.1.0] - 2026-12-25
 
@@ -101,10 +124,10 @@ Initial public release (originally published as **Blender Agent Bridge**).
 
 ### Added
 
-- **Blender add-on** (`blender_addon/bpybridge`) — localhost-only HTTP JSON-RPC bridge
+- **Blender add-on** (`blender_addon/shadevane`) — localhost-only HTTP JSON-RPC bridge
   on port 9876 (next free port if busy), main-thread job queue via a persistent `bpy.app.timers`
   callback, per-session access token, temp-folder discovery file, auto-start and N-panel status UI.
-- **MCP server** (`mcp_server/bpybridge_mcp_server.py`) — single-file, standard-library-only stdio
+- **MCP server** (`mcp_server/shadevane_mcp_server.py`) — single-file, standard-library-only stdio
   server exposing 18 tools: `get_scene_info`, `run_python`, `create_primitive`, `modify_object`,
   `delete_objects`, `create_material`, `assign_material`, `add_modifier`, `create_camera`,
   `add_light`, `set_render_settings`, `render_image`, `get_viewport_screenshot`, `export_scene`,

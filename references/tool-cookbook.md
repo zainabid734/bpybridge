@@ -1,8 +1,8 @@
 # Tool cookbook
 
-Exact call shapes for all 26 `bpybridge` MCP tools. Use these when you want a reliable starting
+Exact call shapes for all 26 `shadevane` MCP tools. Use these when you want a reliable starting
 point instead of guessing parameter names. In Claude/Codex the tools are called directly; with the
-CLI fallback the same JSON goes into `python scripts/bpybridge_cli.py call <tool> '<json>'`.
+CLI fallback the same JSON goes into `python scripts/shadevane_cli.py call <tool> '<json>'`.
 
 Conventions: metres, **Z up**, rotations in **degrees (Euler XYZ)**, colours as hex `'#rrggbb'`
 (sRGB) or linear `[r, g, b]`. Always give created objects a descriptive `name`.

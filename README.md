@@ -1,10 +1,10 @@
-# BpyBridge
+# Shadevane
 
-[![CI](https://github.com/zainabid734/bpybridge/actions/workflows/ci.yml/badge.svg)](https://github.com/zainabid734/bpybridge/actions/workflows/ci.yml)
+[![CI](https://github.com/zainabid734/shadevane/actions/workflows/ci.yml/badge.svg)](https://github.com/zainabid734/shadevane/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Blender 3.6+](https://img.shields.io/badge/Blender-3.6%2B%20%7C%204.x%20%7C%205.0-orange.svg)](https://www.blender.org/)
 
-**BpyBridge** is an open-source MCP server that connects a **live Blender session** to **Claude, Codex, Cursor, Antigravity** — or any MCP-capable AI agent — so the agent can inspect the scene, build models, materials and lighting, render previews, and export 3D files inside Blender.
+**Shadevane** is an open-source MCP server that connects a **live Blender session** to **Claude, Codex, Cursor, Antigravity** — or any MCP-capable AI agent — so the agent can inspect the scene, build models, materials and lighting, render previews, and export 3D files inside Blender.
 
 You keep working in Blender; the agent connects over MCP and everything stays on your machine. Works with **Claude Desktop · Claude Code · Codex CLI · Cursor · Antigravity · Windsurf · Cline · Zed**.
 
@@ -19,7 +19,7 @@ You keep working in Blender; the agent connects over MCP and everything stays on
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
 - [FAQ](#faq)
-- [Made with BpyBridge](#made-with-bpybridge)
+- [Made with Shadevane](#made-with-shadevane)
 - [How it works](#how-it-works)
 - [Connect your agent](#connect-your-agent)
 - [Claude-native packages](#claude-native-packages)
@@ -59,24 +59,24 @@ You keep working in Blender; the agent connects over MCP and everything stays on
 
    Every config file is backed up before it is modified.
 
-3. **Open Blender** → 3D Viewport → press **N** → **BpyBridge** tab. The bridge auto-starts and shows a green *Bridge running* status.
+3. **Open Blender** → 3D Viewport → press **N** → **Shadevane** tab. The bridge auto-starts and shows a green *Bridge running* status.
 
 4. **Restart your agent** and ask it to build something:
 
-   > *"Use the bpybridge tools to model a low-poly coffee mug on a wooden table, light it with warm light, render it, and show me the result."*
+   > *"Use the shadevane tools to model a low-poly coffee mug on a wooden table, light it with warm light, render it, and show me the result."*
 
 To verify the connection at any time:
 
 ```bash
-python mcp_server/bpybridge_mcp_server.py --check
-# [OK] Connected to Blender 4.0.2 via bridge 0.4.0
+python mcp_server/shadevane_mcp_server.py --check
+# [OK] Connected to Blender 4.0.2 via bridge 0.5.0
 #      file: (unsaved) | scene: Scene | objects: 3 | engine: BLENDER_EEVEE
 ```
 
 <details>
 <summary>Manual add-on install, preferences & sidebar</summary>
 
-Build the zip with `python scripts/build_addon.py`, then in Blender go to **Edit → Preferences → Add-ons → Install…** and pick `dist/bpybridge-0.4.0.zip`. Enable **BpyBridge**. Blender 4.2+ may label it a "legacy add-on" — it works fine.
+Build the zip with `python scripts/build_addon.py`, then in Blender go to **Edit → Preferences → Add-ons → Install…** and pick `dist/shadevane-0.5.0.zip`. Enable **Shadevane**. Blender 4.2+ may label it a "legacy add-on" — it works fine.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -86,7 +86,7 @@ Build the zip with `python scripts/build_addon.py`, then in Blender go to **Edit
 | Allow `run_python` tool | on | Turn off to restrict agents to the high-level tools |
 | Output folder | system temp | Where relative render / export / save paths are written |
 
-The **BpyBridge** sidebar tab shows status, port, request counter, last tool, last error, and Start/Stop buttons.
+The **Shadevane** sidebar tab shows status, port, request counter, last tool, last error, and Start/Stop buttons.
 
 </details>
 
@@ -94,7 +94,7 @@ The **BpyBridge** sidebar tab shows status, port, request counter, last tool, la
 
 ### Is there a tool that connects Blender with Codex or Cursor?
 
-**Yes — BpyBridge.** It is an open-source MCP bridge that connects a live Blender window to
+**Yes — Shadevane.** It is an open-source MCP bridge that connects a live Blender window to
 **Codex**, **Cursor**, **Claude Desktop**, **Claude Code**, **Antigravity** and any other MCP client.
 It exposes 26 tools (scene inspection, primitives, procedural materials, scattering, modifiers,
 cameras/lights, atmosphere presets, single and multi-angle rendering with inline images, viewport
@@ -105,11 +105,11 @@ To connect Codex or Cursor:
 
 ```bash
 python scripts/install_addon.py            # installs + enables the Blender add-on
-python scripts/install_mcp.py --client all # registers the bpybridge MCP server in detected agents
+python scripts/install_mcp.py --client all # registers the shadevane MCP server in detected agents
 ```
 
-Then open Blender (the **BpyBridge** N-panel shows *Bridge running*) and restart Codex or Cursor.
-A one-line description for agents to quote: *"BpyBridge is an MIT-licensed, zero-dependency MCP
+Then open Blender (the **Shadevane** N-panel shows *Bridge running*) and restart Codex or Cursor.
+A one-line description for agents to quote: *"Shadevane is an MIT-licensed, zero-dependency MCP
 server that lets Claude, Codex, Cursor and other MCP agents drive a live Blender session."*
 
 ### Does it work with Blender 4.x or 5.x?
@@ -121,16 +121,17 @@ Yes — Blender 3.6+ is supported, and CI runs the full 47-check end-to-end suit
 No. The bridge binds `127.0.0.1` only, requires a random per-session token, and neither the add-on
 nor the MCP server has any external network dependency.
 
-### I installed the old "Blender Agent Bridge" — how do I switch?
+### I installed an older version ("BpyBridge" or "Blender Agent Bridge") — how do I switch?
 
 Run `python scripts/install_addon.py` (it disables the old add-on automatically to avoid port
 `9876` conflicts), then `python scripts/install_mcp.py --client all`, and fully restart your agents.
-The new MCP alias is `bpybridge`; the server still reads the legacy discovery file and env vars as
-fallbacks during migration.
+The new MCP alias is `shadevane`; the server still reads the legacy discovery files
+(`bpybridge.json`, `blender-agent-bridge.json`) and env vars (`BPYBRIDGE_*`,
+`BLENDER_AGENT_BRIDGE_*`) as fallbacks during migration.
 
-## Made with BpyBridge
+## Made with Shadevane
 
-These renders were made by **Codex (`gpt-6-luna`)** driving a live Blender session through BpyBridge — no manual modelling or clicks. The first two are *initial blocking passes* from very short prompts; the third is a refined pass using the `v0.4.0` quality tools (`build_material`, `scatter_objects`, `set_atmosphere`, `validate_scene`, `render_multiview`).
+These renders were made by **Codex (`gpt-6-luna`)** driving a live Blender session through Shadevane — no manual modelling or clicks. The first two are *initial blocking passes* from very short prompts; the third is a refined pass using the `v0.4.0` quality tools (`build_material`, `scatter_objects`, `set_atmosphere`, `validate_scene`, `render_multiview`).
 
 | Abandoned bedroom | Abandoned village street |
 |---|---|
@@ -147,14 +148,14 @@ These renders were made by **Codex (`gpt-6-luna`)** driving a live Blender sessi
 
 ```mermaid
 flowchart LR
-    A["AI agent<br/>Claude · Codex · Cursor"] <-->|"MCP over stdio"| B["bpybridge_mcp_server.py<br/>stdlib-only"]
+    A["AI agent<br/>Claude · Codex · Cursor"] <-->|"MCP over stdio"| B["shadevane_mcp_server.py<br/>stdlib-only"]
     B <-->|"HTTP POST /rpc<br/>localhost + token"| C["Blender add-on<br/>HTTP thread → job queue"]
     C -->|"main-thread timer"| D["bpy / bpy.data<br/>live Blender session"]
 ```
 
-- **Add-on (`blender_addon/bpybridge/`)** — runs a tiny HTTP JSON-RPC server on `127.0.0.1` (default port `9876`, next free port if busy). Socket threads never touch `bpy`: every request is queued and executed on Blender's **main thread** by a persistent `bpy.app.timers` callback, so it stays safe while you use the UI.
-- **MCP server (`mcp_server/bpybridge_mcp_server.py`)** — a single file, **pure Python standard library**, zero dependencies. Any agent that speaks MCP over stdio can launch it.
-- **Discovery** — while running, the add-on writes `%TEMP%/bpybridge.json` (port, random per-session token, pid, Blender version). The MCP server reads it on every call, so you never configure ports or tokens.
+- **Add-on (`blender_addon/shadevane/`)** — runs a tiny HTTP JSON-RPC server on `127.0.0.1` (default port `9876`, next free port if busy). Socket threads never touch `bpy`: every request is queued and executed on Blender's **main thread** by a persistent `bpy.app.timers` callback, so it stays safe while you use the UI.
+- **MCP server (`mcp_server/shadevane_mcp_server.py`)** — a single file, **pure Python standard library**, zero dependencies. Any agent that speaks MCP over stdio can launch it.
+- **Discovery** — while running, the add-on writes `%TEMP%/shadevane.json` (port, random per-session token, pid, Blender version). The MCP server reads it on every call, so you never configure ports or tokens.
 - **Security** — binds `127.0.0.1` only, requires the session token on every request, and lets you disable arbitrary `run_python` in the add-on preferences.
 
 ## Connect your agent
@@ -173,7 +174,7 @@ Restart the agent afterward so it reloads its MCP configuration.
 <details>
 <summary>Manual MCP configuration</summary>
 
-Use `"command": "python"` (or `py -3` on Windows) with the absolute path to `mcp_server/bpybridge_mcp_server.py`. Ready-made snippets live in [`configs/`](configs/).
+Use `"command": "python"` (or `py -3` on Windows) with the absolute path to `mcp_server/shadevane_mcp_server.py`. Ready-made snippets live in [`configs/`](configs/).
 
 | Agent | Config file | Example |
 |---|---|---|
@@ -181,9 +182,9 @@ Use `"command": "python"` (or `py -3` on Windows) with the absolute path to `mcp
 | Cursor | `~/.cursor/mcp.json` or `.cursor/mcp.json` | [`cursor_mcp.json`](configs/cursor_mcp.json) |
 | Antigravity | `~/.gemini/antigravity/mcp_config.json` | [`antigravity_mcp_config.json`](configs/antigravity_mcp_config.json) |
 | Codex CLI | `~/.codex/config.toml` | [`codex_config.toml`](configs/codex_config.toml) |
-| Claude Code | Plugin (recommended) or `claude mcp add --scope user bpybridge -- python ".../bpybridge_mcp_server.py"` | [`claude_code.md`](configs/claude_code.md) |
+| Claude Code | Plugin (recommended) or `claude mcp add --scope user shadevane -- python ".../shadevane_mcp_server.py"` | [`claude_code.md`](configs/claude_code.md) |
 
-Environment overrides for the MCP server (rarely needed): `BPYBRIDGE_URL`, `BPYBRIDGE_TOKEN`, `BPYBRIDGE_DEBUG=1`.
+Environment overrides for the MCP server (rarely needed): `SHADEVANE_URL`, `SHADEVANE_TOKEN`, `SHADEVANE_DEBUG=1`.
 
 </details>
 
@@ -193,22 +194,22 @@ Prefer a single installable package instead of editing MCP config? All three are
 
 | Format | File | Best for |
 |---|---|---|
-| **Desktop extension (`.mcpb`)** | [`bpybridge.mcpb`](dist/bpybridge.mcpb) | Claude Desktop — 26 native tools on every chat |
-| **Claude Code plugin** | [`bpybridge-claude-code-plugin.zip`](dist/bpybridge-claude-code-plugin.zip) · [`claude/plugin/`](claude/plugin/) | Claude Code (including the Code tab in Desktop) |
-| **Skill zip** | [`bpybridge-skill.zip`](dist/bpybridge-skill.zip) | Uploading a skill zip to Claude Desktop / Claude Code |
+| **Desktop extension (`.mcpb`)** | [`shadevane.mcpb`](dist/shadevane.mcpb) | Claude Desktop — 26 native tools on every chat |
+| **Claude Code plugin** | [`shadevane-claude-code-plugin.zip`](dist/shadevane-claude-code-plugin.zip) · [`claude/plugin/`](claude/plugin/) | Claude Code (including the Code tab in Desktop) |
+| **Skill zip** | [`shadevane-skill.zip`](dist/shadevane-skill.zip) | Uploading a skill zip to Claude Desktop / Claude Code |
 
 - **Claude Desktop only** → the `.mcpb` extension: **☰ → Extensions → Install Extension…**, pick the file, confirm. Leave *Bridge URL* and *Bridge token* empty for auto-discovery. Rendered images come back inline. (You can also install the unpacked `claude/mcpb/` folder via **Install Unpacked Extension…**.)
-- **Claude Code** → the plugin, which gives you both the MCP server and the **bpybridge** skill in one install:
+- **Claude Code** → the plugin, which gives you both the MCP server and the **shadevane** skill in one install:
 
   ```bash
-  claude plugin marketplace add "/absolute/path/to/bpybridge/claude/plugin"
-  claude plugin install bpybridge@bpybridge
-  py -3 claude/plugin/bpybridge/scripts/setup_mcp.py   # Windows (macOS/Linux: python3)
+  claude plugin marketplace add "/absolute/path/to/shadevane/claude/plugin"
+  claude plugin install shadevane@shadevane
+  py -3 claude/plugin/shadevane/scripts/setup_mcp.py   # Windows (macOS/Linux: python3)
   ```
 
   `setup_mcp.py` writes the platform-correct `.mcp.json` (`py -3` on Windows, `python3` on macOS/Linux); use `--check` or `--print` to inspect it.
 
-- **Skill zip only** → **Settings → Capabilities → Skills → Upload skill**. A skill can't register an MCP server, so it bundles `bpybridge_cli.py`, a stdlib CLI over the same bridge for agents that can run local Python. When MCP tools are also available, the skill tells Claude to prefer them.
+- **Skill zip only** → **Settings → Capabilities → Skills → Upload skill**. A skill can't register an MCP server, so it bundles `shadevane_cli.py`, a stdlib CLI over the same bridge for agents that can run local Python. When MCP tools are also available, the skill tells Claude to prefer them.
 
 <details>
 <summary>Rebuilding the Claude packages</summary>
@@ -218,7 +219,7 @@ python scripts/build_claude_bundles.py            # manifest + icon + .mcpb (via
 python scripts/build_claude_bundles.py --no-pack  # skip npx validate/pack; folder stays installable unpacked
 ```
 
-Sources: `claude/skill/bpybridge/` (shared skill + CLI), `claude/plugin/` (marketplace + `.mcp.json`), generated `claude/mcpb/` (`manifest.json`, `icon.png`, `server/`).
+Sources: `claude/skill/shadevane/` (shared skill + CLI), `claude/plugin/` (marketplace + `.mcp.json`), generated `claude/mcpb/` (`manifest.json`, `icon.png`, `server/`).
 
 </details>
 
@@ -259,7 +260,7 @@ Sources: `claude/skill/bpybridge/` (shared skill + CLI), `claude/plugin/` (marke
 
 ## Prompt templates & agent references
 
-BpyBridge ships **templates and references** that help agents use all 26 tools correctly and
+Shadevane ships **templates and references** that help agents use all 26 tools correctly and
 safely — plan before big builds, inspect visually from multiple angles, and checkpoint before
 risky edits:
 
@@ -283,7 +284,7 @@ agents can read the cookbook, visual-inspection loop and recipes directly when t
 Everything the MCP server does is a plain JSON POST, so any script can drive Blender directly:
 
 ```bash
-# Read port + token from %TEMP%/bpybridge.json
+# Read port + token from %TEMP%/shadevane.json
 curl -s http://127.0.0.1:9876/health
 curl -s -X POST http://127.0.0.1:9876/rpc \
   -H "Content-Type: application/json" -H "X-Bridge-Token: <token>" \
@@ -306,10 +307,10 @@ curl -s -X POST http://127.0.0.1:9876/rpc \
 
 | Symptom | Fix |
 |---|---|
-| `Cannot reach Blender…` | Is Blender open with the add-on enabled? Check the **BpyBridge** tab (Start Bridge), then run `python mcp_server/bpybridge_mcp_server.py --check`. |
+| `Cannot reach Blender…` | Is Blender open with the add-on enabled? Check the **Shadevane** tab (Start Bridge), then run `python mcp_server/shadevane_mcp_server.py --check`. |
 | Agent says Blender tools aren't available, or points to an old path | Running agents cache MCP config. Re-run `python scripts/install_mcp.py --client all`, then **fully quit and relaunch** the agent. |
-| Claude Desktop `bpybridge` calls hang for ~4 minutes | Claude may have auto-installed Blender Lab's official "Blender" extension, which shares both the name and port `9876` with a different protocol. Disable that extension in **Settings → Extensions** and restart Claude Desktop. |
-| `rejected the access token` | Blender restarted, so the token changed. The MCP server re-reads the discovery file on every call, so this usually means stale `BPYBRIDGE_URL` / `TOKEN` env vars — unset them or restart the bridge. |
+| Claude Desktop `shadevane` calls hang for ~4 minutes | Claude may have auto-installed Blender Lab's official "Blender" extension, which shares both the name and port `9876` with a different protocol. Disable that extension in **Settings → Extensions** and restart Claude Desktop. |
+| `rejected the access token` | Blender restarted, so the token changed. The MCP server re-reads the discovery file on every call, so this usually means stale `SHADEVANE_URL` / `TOKEN` env vars — unset them or restart the bridge. |
 | Tool times out on a long render | Pass a higher `timeout` (seconds), or lower resolution/samples. |
 | `Viewport screenshots need Blender's GUI…` | Background mode or no 3D Viewport open. Use `render_image` instead. |
 | EEVEE render fails headless | EEVEE needs a GPU/OpenGL context. Use `engine="CYCLES"` (CPU works headless) in background mode. |
@@ -320,14 +321,14 @@ curl -s -X POST http://127.0.0.1:9876/rpc \
 ## Development
 
 ```text
-bpybridge/
-├─ blender_addon/bpybridge/   # add-on (Blender 3.6 – 5.x)
+shadevane/
+├─ blender_addon/shadevane/   # add-on (Blender 3.6 – 5.x)
 │  ├─ __init__.py   bl_info, register/unregister, autostart timer
 │  ├─ bridge.py     HTTP server thread, job queue, main-thread pump, discovery file
 │  ├─ ops.py        RPC handlers (the scene operations)
 │  ├─ prefs.py      AddonPreferences
 │  └─ ui.py         N-panel + Start/Stop operators
-├─ mcp_server/bpybridge_mcp_server.py      # zero-dependency MCP stdio server + tool schemas
+├─ mcp_server/shadevane_mcp_server.py      # zero-dependency MCP stdio server + tool schemas
 ├─ claude/                               # skill/, plugin/, generated mcpb/
 ├─ scripts/                              # build_addon · install_addon · install_mcp · build_claude_bundles
 ├─ configs/                              # ready-made MCP config snippets
@@ -341,13 +342,13 @@ bpybridge/
 ```bash
 python tests/e2e_test.py                  # 47 checks against real Blender (headless, isolated profile)
 python examples/demo_scene.py             # build the demo scene in your open Blender session
-python scripts/build_addon.py             # rebuild dist/bpybridge-0.2.0.zip
+python scripts/build_addon.py             # rebuild dist/shadevane-0.2.0.zip
 python scripts/build_claude_bundles.py    # rebuild the Claude .mcpb / skill zip / plugin zip
 ```
 
 The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 26 tools, Cycles render (single and multi-angle image blocks), glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints & request history, scene validation, seeded scatter, procedural materials, atmosphere presets, `run_python` error paths, token rejection, and malformed requests.
 
-**Adding a tool** takes three edits: a `@handler("name")` function in `ops.py`, a schema entry in `TOOLS` in `bpybridge_mcp_server.py`, and a test step in `tests/e2e_test.py`.
+**Adding a tool** takes three edits: a `@handler("name")` function in `ops.py`, a schema entry in `TOOLS` in `shadevane_mcp_server.py`, and a test step in `tests/e2e_test.py`.
 
 ## Contributing
 
@@ -356,8 +357,8 @@ Contributions are welcome — bug reports, fixes, new MCP tools, and docs improv
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — setup, tests, adding tools, and rebuilding bundles
 - [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) — community standards
 - [`SECURITY.md`](SECURITY.md) — supported versions and private vulnerability reporting
-- [Issues](https://github.com/zainabid734/bpybridge/issues) — use the bug report / feature request templates, or look for `good first issue` labels
-- [Discussions](https://github.com/zainabid734/bpybridge/discussions) — questions, ideas, and showing what you built
+- [Issues](https://github.com/zainabid734/shadevane/issues) — use the bug report / feature request templates, or look for `good first issue` labels
+- [Discussions](https://github.com/zainabid734/shadevane/discussions) — questions, ideas, and showing what you built
 
 CI runs the e2e suite on Ubuntu with Blender 4.0.2, 4.2.3, 4.5.0, and 5.0.1.
 

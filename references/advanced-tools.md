@@ -19,7 +19,7 @@ Read-only audit of visible meshes. Returns `issue_count`, a `summary` by categor
 | `intersections` | Two bounding boxes overlap > 5% of the smaller object's volume | `modify_object` to separate, or fix sheet/blanket clipping |
 | `missing_material` | Mesh has no material slot | `assign_material` or `build_material(assign_to=…)` |
 | `degenerate_scale` | A scale axis is near zero | Reset scale to ~1 |
-| `temp_object` | Name contains `tmp`, `temp`, `_debug` or `BpyBridgeInspect` | Delete before delivery |
+| `temp_object` | Name contains `tmp`, `temp`, `_debug` or `ShadevaneInspect` | Delete before delivery |
 
 Bounding-box checks are approximate — always confirm with
 `render_multiview(include_image=true)` and inspect the images. Use `include_bounds: true` when you
@@ -105,7 +105,7 @@ scales the grain with it.
 
 ## `set_atmosphere` — mood in one call
 
-Applies a coherent world background, a dedicated sun (`BpyBridgeAtmosSun`), optional distance
+Applies a coherent world background, a dedicated sun (`ShadevaneAtmosSun`), optional distance
 haze (world volume scatter) and exposure. Existing lights are untouched.
 
 ```json

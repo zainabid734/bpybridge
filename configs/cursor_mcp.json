@@ -1,9 +1,9 @@
 {
   "mcpServers": {
-    "bpybridge": {
+    "shadevane": {
       "command": "python",
       "args": [
-        "C:/path/to/bpybridge/mcp_server/bpybridge_mcp_server.py"
+        "C:/path/to/shadevane/mcp_server/shadevane_mcp_server.py"
       ]
     }
   }
