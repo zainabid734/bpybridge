@@ -35,6 +35,17 @@ jobs:
           python claude/plugin/shadevane/scripts/setup_mcp.py --print --platform darwin
           python claude/plugin/shadevane/scripts/setup_mcp.py --print --platform linux
 
+      - name: Verify Claude bundles include the skill references
+        run: |
+          python - <<'EOF'
+          import zipfile
+          for path in ("dist/shadevane-skill.zip", "dist/shadevane-claude-code-plugin.zip"):
+              names = zipfile.ZipFile(path).namelist()
+              refs = [n for n in names if "/references/" in n and n.endswith(".md")]
+              assert len(refs) == 7, f"{path}: expected 7 reference docs, found {len(refs)}"
+          print("skill and plugin bundles contain all 7 references")
+          EOF
+
   e2e:
     name: E2E tests (Blender ${{ matrix.blender }})
     runs-on: ubuntu-latest

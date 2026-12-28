@@ -115,7 +115,7 @@ server that lets Claude, Codex, Cursor and other MCP agents drive a live Blender
 
 ### Does it work with Blender 4.x or 5.x?
 
-Yes — Blender 3.6+ is supported, and CI runs the full 47-check end-to-end suite on **4.0.2, 4.2.3, 4.5.0 and 5.0.1**.
+Yes — Blender 3.6+ is supported, and CI runs the full 48-check end-to-end suite on **4.0.2, 4.2.3, 4.5.0 and 5.0.1**.
 
 ### Does it upload my scene or need internet?
 
@@ -341,9 +341,9 @@ shadevane/
 ```
 
 ```bash
-python tests/e2e_test.py                  # 47 checks against real Blender (headless, isolated profile)
+python tests/e2e_test.py                  # 48 checks against real Blender (headless, isolated profile)
 python examples/demo_scene.py             # build the demo scene in your open Blender session
-python scripts/build_addon.py             # rebuild dist/shadevane-0.2.0.zip
+python scripts/build_addon.py             # rebuild dist/shadevane-0.5.0.zip
 python scripts/build_claude_bundles.py    # rebuild the Claude .mcpb / skill zip / plugin zip
 ```
 

@@ -382,6 +382,20 @@ def main(argv=None):
 
     check("render_image writes a PNG and returns an image block", t_render)
 
+    def t_render_overrides_restored():
+        out_file = work / "render_override.png"
+        data = jdata(tool("render_image", {
+            "filepath": str(out_file), "resolution_x": 128, "resolution_y": 80, "samples": 1,
+        }))
+        assert data["width"] == 128 and data["height"] == 80, data
+        assert out_file.exists() and out_file.stat().st_size > 1000, data
+        render = jdata(tool("get_scene_info"))["render"]
+        assert render["effective_resolution"] == [96, 64], render
+        assert render["samples"] == 2 and render["engine"] == "CYCLES", render
+        return "override render at 128x80 did not change scene settings"
+
+    check("render_image restores overridden settings", t_render_overrides_restored)
+
     def t_render_image_block():
         out = tool("render_image", {"filepath": str(work / "render2.png"), "include_image": True})
         assert not out["is_error"], out["text"][:300]

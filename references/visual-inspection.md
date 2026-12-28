@@ -35,7 +35,7 @@ settings and deletes the temp camera. It is read-only with respect to your scene
 
 Angles: `three_quarter`, `front`, `back`, `right`, `left`, `top`, `bottom`.
 
-Use `"views": ["three_quarter", "front", "side", "top"]` style coverage for assets; for interiors
+Use `"views": ["three_quarter", "front", "right", "top"]` style coverage for assets; for interiors
 use `front` + `back` + `top` + a camera inside the room via `render_image`. Pass `target` and
 `distance` when you want to inspect one specific object or detail.
 

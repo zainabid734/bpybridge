@@ -996,12 +996,61 @@ def op_set_render_settings(
     return _render_settings(scene)
 
 
+def _snapshot_render_state(scene):
+    """Capture the render/frame/output settings op_render_image may temporarily override."""
+    r = scene.render
+    cycles = getattr(scene, "cycles", None)
+    eevee = getattr(scene, "eevee", None)
+    return {
+        "engine": r.engine,
+        "resolution_x": r.resolution_x,
+        "resolution_y": r.resolution_y,
+        "resolution_percentage": r.resolution_percentage,
+        "film_transparent": r.film_transparent,
+        "camera": scene.camera,
+        "frame_current": scene.frame_current,
+        "filepath": r.filepath,
+        "file_format": r.image_settings.file_format,
+        "quality": getattr(r.image_settings, "quality", 92),
+        "cycles_samples": getattr(cycles, "samples", None) if cycles is not None else None,
+        "eevee_samples": getattr(eevee, "taa_render_samples", None) if eevee is not None else None,
+    }
+
+
+def _restore_render_state(scene, saved):
+    """Undo the temporary overrides applied by op_render_image (best effort, per field)."""
+    r = scene.render
+    r.engine = saved["engine"]
+    r.resolution_x = saved["resolution_x"]
+    r.resolution_y = saved["resolution_y"]
+    r.resolution_percentage = saved["resolution_percentage"]
+    r.film_transparent = saved["film_transparent"]
+    scene.camera = saved["camera"]
+    scene.frame_set(saved["frame_current"])
+    r.filepath = saved["filepath"]
+    r.image_settings.file_format = saved["file_format"]
+    try:
+        r.image_settings.quality = saved["quality"]
+    except (AttributeError, TypeError, ValueError):
+        pass
+    cycles = getattr(scene, "cycles", None)
+    if cycles is not None and saved["cycles_samples"] is not None:
+        cycles.samples = saved["cycles_samples"]
+    eevee = getattr(scene, "eevee", None)
+    if eevee is not None and saved["eevee_samples"] is not None and hasattr(eevee, "taa_render_samples"):
+        eevee.taa_render_samples = saved["eevee_samples"]
+
+
 @handler("render_image")
 def op_render_image(
     filepath=None, camera=None, resolution_x=None, resolution_y=None, engine=None,
     samples=None, frame=None, film_transparent=None, return_base64=False,
 ):
-    """Render a still image of the current scene and return the file path."""
+    """Render a still image of the current scene and return the file path.
+
+    Resolution / engine / samples / film_transparent / camera / frame overrides apply to
+    this render only: the scene's render settings are restored before returning.
+    """
     scene = _scene()
     r = scene.render
     overrides = {
@@ -1009,44 +1058,51 @@ def op_render_image(
         "samples": samples, "film_transparent": film_transparent, "camera": camera,
     }
     overrides = {k: v for k, v in overrides.items() if v is not None}
-    if overrides:
-        op_set_render_settings(**overrides)
-    if frame is not None:
-        scene.frame_set(int(frame))
-    if scene.camera is None:
-        raise OpError("No camera in the scene. Create one with create_camera, then render again.")
-    path = _resolve_path(filepath, f"render_{time.strftime('%Y%m%d-%H%M%S')}.png")
-    ext = os.path.splitext(path)[1].lower()
-    r.image_settings.file_format = "JPEG" if ext in (".jpg", ".jpeg") else "PNG"
-    if r.image_settings.file_format == "JPEG":
-        r.image_settings.quality = 92
-    r.filepath = path
-    started = time.time()
-    result = bpy.ops.render.render(write_still=True)
-    elapsed = time.time() - started
-    if "FINISHED" not in result:
-        raise OpError(f"Render did not finish (operator result: {sorted(result)}).")
-    if not os.path.exists(path):
-        for alt in (path + ".png", path + ".jpg"):
-            if os.path.exists(alt):
-                path = alt
-                break
-        else:
-            raise OpError(f"Render finished but no image was written at '{path}'.")
-    pct = int(r.resolution_percentage)
-    out = {
-        "filepath": path,
-        "width": int(r.resolution_x * pct / 100),
-        "height": int(r.resolution_y * pct / 100),
-        "engine": r.engine,
-        "frame": scene.frame_current,
-        "render_time_s": round(elapsed, 2),
-        "size_bytes": os.path.getsize(path),
-    }
-    if return_base64:
-        with open(path, "rb") as fh:
-            out["base64"] = base64.b64encode(fh.read()).decode("ascii")
-    return out
+    saved = _snapshot_render_state(scene)
+    try:
+        if overrides:
+            op_set_render_settings(**overrides)
+        if frame is not None:
+            scene.frame_set(int(frame))
+        if scene.camera is None:
+            raise OpError("No camera in the scene. Create one with create_camera, then render again.")
+        path = _resolve_path(filepath, f"render_{time.strftime('%Y%m%d-%H%M%S')}.png")
+        ext = os.path.splitext(path)[1].lower()
+        r.image_settings.file_format = "JPEG" if ext in (".jpg", ".jpeg") else "PNG"
+        if r.image_settings.file_format == "JPEG":
+            r.image_settings.quality = 92
+        r.filepath = path
+        started = time.time()
+        result = bpy.ops.render.render(write_still=True)
+        elapsed = time.time() - started
+        if "FINISHED" not in result:
+            raise OpError(f"Render did not finish (operator result: {sorted(result)}).")
+        if not os.path.exists(path):
+            for alt in (path + ".png", path + ".jpg"):
+                if os.path.exists(alt):
+                    path = alt
+                    break
+            else:
+                raise OpError(f"Render finished but no image was written at '{path}'.")
+        pct = int(r.resolution_percentage)
+        out = {
+            "filepath": path,
+            "width": int(r.resolution_x * pct / 100),
+            "height": int(r.resolution_y * pct / 100),
+            "engine": r.engine,
+            "frame": scene.frame_current,
+            "render_time_s": round(elapsed, 2),
+            "size_bytes": os.path.getsize(path),
+        }
+        if return_base64:
+            with open(path, "rb") as fh:
+                out["base64"] = base64.b64encode(fh.read()).decode("ascii")
+        return out
+    finally:
+        try:
+            _restore_render_state(scene, saved)
+        except Exception:  # noqa: BLE001 - never mask the render result with a restore hiccup
+            pass
 
 
 @handler("get_viewport_screenshot")
@@ -1332,6 +1388,7 @@ def op_render_multiview(
         "resolution_y": r.resolution_y,
         "resolution_percentage": r.resolution_percentage,
         "samples": getattr(scene.cycles, "samples", None) if hasattr(scene, "cycles") else None,
+        "eevee_samples": getattr(getattr(scene, "eevee", None), "taa_render_samples", None),
     }
     scene.camera = cam
     rendered = []
@@ -1357,6 +1414,9 @@ def op_render_multiview(
         r.resolution_percentage = saved["resolution_percentage"]
         if saved["samples"] is not None and hasattr(scene, "cycles"):
             scene.cycles.samples = saved["samples"]
+        eevee = getattr(scene, "eevee", None)
+        if saved["eevee_samples"] is not None and eevee is not None and hasattr(eevee, "taa_render_samples"):
+            eevee.taa_render_samples = saved["eevee_samples"]
         bpy.data.objects.remove(cam, do_unlink=True)
         bpy.data.cameras.remove(cam_data, do_unlink=True)
     return {
@@ -1464,9 +1524,10 @@ def op_validate_scene(max_objects=300, ground_tolerance=0.05, intersection_toler
 
     # 1. Floating objects: bottom clearly above ground/support with nothing underneath.
     for ob in objs:
-        bmin, bmax = bounds.get(ob.name)
-        if bmin is None:
+        pair = bounds.get(ob.name)
+        if pair is None:
             continue
+        bmin, bmax = pair
         footprint = (bmax.x - bmin.x) * (bmax.y - bmin.y)
         if _is_large_surface(bmin, bmax) or footprint > 6.0:
             continue

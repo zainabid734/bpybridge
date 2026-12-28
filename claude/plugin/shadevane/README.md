@@ -11,7 +11,7 @@ Drive a live Blender window from Claude Code through **Shadevane**. The plugin b
 ## Requirements
 
 Blender must be open with the **Shadevane** add-on enabled (it auto-starts the bridge
-about 3 seconds after launch). Nothing else to install — the server uses only the Python standard
+about 1.5 seconds after launch). Nothing else to install — the server uses only the Python standard
 library and auto-discovers the bridge port and token.
 
 ## Install

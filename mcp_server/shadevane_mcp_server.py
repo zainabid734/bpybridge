@@ -229,7 +229,7 @@ TOOLS = [
                     "description": "Python source. Pre-defined globals: bpy, bmesh, mathutils, Vector, Euler, Matrix, math, json, random, os, time. Set `result = ...` to return data.",
                 },
                 "description": {"type": "string", "description": "Optional short note about what the code does."},
-                "timeout": {"type": "number", "description": "Seconds to wait before giving up (default 120, max 1800)."},
+                "timeout": {"type": "number", "description": "Seconds to wait before giving up (default 120, max 3600)."},
             },
             "required": ["code"],
         },

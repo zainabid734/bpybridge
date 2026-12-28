@@ -1,6 +1,6 @@
 {
   "name": "shadevane",
-  "description": "Claude Code plugin for Shadevane: drive a live Blender session from Claude Code (18 MCP tools + a Blender skill).",
+  "description": "Claude Code plugin for Shadevane: drive a live Blender session from Claude Code (26 MCP tools + a Blender skill).",
   "owner": {
     "name": "Zain"
   },

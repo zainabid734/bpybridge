@@ -233,7 +233,7 @@ def build_mcpb(mod, pack=True):
     _copy(SERVER_SRC, out_dir / "server" / "shadevane_mcp_server.py")
     make_icon(out_dir / "icon.png")
     manifest = mcpb_manifest(mod)
-    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (out_dir / "manifest.json").write_bytes((json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
     print(f"[mcpb] wrote {out_dir.relative_to(ROOT)} (manifest, icon.png, server/)")
     if not pack:
         return None
@@ -261,7 +261,7 @@ def sync_plugin_and_skill(mod):
         _copy(SERVER_SRC, base / "scripts" / "shadevane_mcp_server.py")
         _copy(CLAUDE / "skill" / "shadevane" / "scripts" / "shadevane_cli.py", base / "scripts" / "shadevane_cli.py")
         _copy(CLAUDE / "skill" / "shadevane" / "SKILL.md", base / "SKILL.md")
-    _copy_tree(ROOT / "references", base / "references")
+        _copy_tree(ROOT / "references", base / "references")
     _copy(SERVER_SRC, CLAUDE / "plugin" / "shadevane" / "server" / "shadevane_mcp_server.py")
     make_icon(CLAUDE / "plugin" / "shadevane" / ".claude-plugin" / "icon.png", size=512)
 
@@ -270,13 +270,13 @@ def sync_plugin_and_skill(mod):
     pj = CLAUDE / "plugin" / "shadevane" / ".claude-plugin" / "plugin.json"
     data = json.loads(pj.read_text(encoding="utf-8"))
     data["version"] = version
-    pj.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    pj.write_bytes((json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
     mj = CLAUDE / "plugin" / ".claude-plugin" / "marketplace.json"
     data = json.loads(mj.read_text(encoding="utf-8"))
     for entry in data.get("plugins", []):
         if entry.get("name") == "shadevane":
             entry["version"] = version
-    mj.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    mj.write_bytes((json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
 
 
 def build_zips():

@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- `scripts/build_claude_bundles.py` now copies `references/` into the skill tree as well as the
+  plugin tree, so `dist/shadevane-skill.zip` ships the 7 reference docs its `SKILL.md` points to.
+- `render_image` now restores the render, frame and output settings it temporarily overrides
+  (`engine`, resolution, `samples`, `film_transparent`, `camera`, frame), matching the docs.
+  `render_multiview` also restores EEVEE's `taa_render_samples`.
+- `validate_scene` no longer crashes when an object's bounds could not be computed.
+- Corrected stale docs: the `visual-inspection.md` example view (`side` → `right`), the plugin
+  marketplace description (18 → 26 tools), the README build comment, the plugin README bridge
+  start-up timing, and the 0.1.0/0.2.0 changelog entries (restored to their historical names).
+- End-to-end suite expanded from 47 to **48** checks (`render_image` override restoration).
+
 ## [0.5.0] - 2026-12-27
 
 Project renamed from **BpyBridge** to **Shadevane** to give the tool a distinct,
@@ -105,10 +118,10 @@ agent templates, references and community infrastructure added.
 
 ### Changed
 
-- Renamed display name, repo slug, add-on package (`blender_addon/shadevane/`), MCP server file
-  (`mcp_server/shadevane_mcp_server.py`), MCP client alias (`shadevane`), discovery file
-  (`%TEMP%/shadevane.json`), env vars (`SHADEVANE_URL` / `TOKEN` / `DEBUG`) and all Claude bundles.
-- `install_mcp.py` now registers the server under `shadevane`; `install_addon.py` disables a
+- Renamed display name, repo slug, add-on package (`blender_addon/bpybridge/`), MCP server file
+  (`mcp_server/bpybridge_mcp_server.py`), MCP client alias (`bpybridge`), discovery file
+  (`%TEMP%/bpybridge.json`), env vars (`BPYBRIDGE_URL` / `TOKEN` / `DEBUG`) and all Claude bundles.
+- `install_mcp.py` now registers the server under `bpybridge`; `install_addon.py` disables a
   legacy `blender_agent_bridge` add-on automatically to avoid port 9876 conflicts.
 
 ### Compatibility
@@ -116,7 +129,7 @@ agent templates, references and community infrastructure added.
 - The MCP server still reads the legacy `blender-agent-bridge.json` discovery file and
   `BLENDER_AGENT_BRIDGE_*` env vars as migration fallbacks.
 - Re-run `python scripts/install_mcp.py --client all` and restart your agents to switch to the
-  `shadevane` MCP alias.
+  `bpybridge` MCP alias.
 
 ## [0.1.0] - 2026-12-25
 
@@ -124,10 +137,10 @@ Initial public release (originally published as **Blender Agent Bridge**).
 
 ### Added
 
-- **Blender add-on** (`blender_addon/shadevane`) — localhost-only HTTP JSON-RPC bridge
+- **Blender add-on** (`blender_addon/blender_agent_bridge`) — localhost-only HTTP JSON-RPC bridge
   on port 9876 (next free port if busy), main-thread job queue via a persistent `bpy.app.timers`
   callback, per-session access token, temp-folder discovery file, auto-start and N-panel status UI.
-- **MCP server** (`mcp_server/shadevane_mcp_server.py`) — single-file, standard-library-only stdio
+- **MCP server** (`mcp_server/blender_mcp_server.py`) — single-file, standard-library-only stdio
   server exposing 18 tools: `get_scene_info`, `run_python`, `create_primitive`, `modify_object`,
   `delete_objects`, `create_material`, `assign_material`, `add_modifier`, `create_camera`,
   `add_light`, `set_render_settings`, `render_image`, `get_viewport_screenshot`, `export_scene`,
@@ -138,8 +151,8 @@ Initial public release (originally published as **Blender Agent Bridge**).
   (Claude Desktop, Claude Code, Cursor, Codex, Antigravity; backs up configs before editing).
 - **Demo scene** — `examples/demo_scene.py` builds and renders the picture in the README entirely
   through the bridge.
-- **Tests** — 38-check headless end-to-end suite (`tests/e2e_test.py`) covering the MCP handshake,
+- **Tests** — 36-check headless end-to-end suite (`tests/e2e_test.py`) covering the MCP handshake,
   every tool, Cycles rendering with inline images, export/import round-trips, `run_python` error
-  paths, token rejection, private discovery-file permissions and malformed requests.
-- **CI** — GitHub Actions workflow running the end-to-end suite on Ubuntu with Blender 4.0.2,
-  4.2.3, 4.5.0 and 5.0.1.
+  paths, token rejection and malformed requests.
+- **CI** — GitHub Actions workflow running the end-to-end suite on Ubuntu with Blender 4.0.2 and
+  4.2.3.
