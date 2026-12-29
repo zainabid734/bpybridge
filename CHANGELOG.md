@@ -16,6 +16,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   id with different arguments is rejected. `get_request_status` and `get_request_history` are served
   on the HTTP thread so they work even while Blender's main thread is busy in a long render.
   `get_request_history` entries now include `request_id`.
+- **Blender-free unit tests & Windows CI leg** — `python -m unittest discover tests` runs 18
+  protocol, config-installer, bundle and schema/handler contract checks without Blender; the
+  contract test parses `@handler` signatures in `ops.py` and fails if `TOOLS` drifts. CI now
+  includes a `windows-latest` headless e2e leg on Blender 4.0.2.
 - **Geometry Nodes & material graph presets** — `add_geo_nodes` attaches a version-safe `NODES`
   modifier (`scatter_on_faces`, `array_along_curve`, `instance_points`, `grid_array`) with a
   generated node group; `edit_material_nodes` replaces a material's shader graph with a

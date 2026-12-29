@@ -352,22 +352,28 @@ shadevane/
 ├─ scripts/                              # build_addon · install_addon · install_mcp · build_claude_bundles
 ├─ configs/                              # ready-made MCP config snippets
 ├─ examples/demo_scene.py                # builds + renders the demo picture above
-├─ tests/                                # blender_harness.py + e2e_test.py
-├─ .github/workflows/ci.yml              # e2e suite on Blender 4.0.2 / 4.2.3 / 4.5.0 / 5.0.1
+├─ tests/                                # test_unit.py (no Blender) + blender_harness.py + e2e_test.py
+├─ .github/workflows/ci.yml              # unit/contract tests + e2e on Linux (4.0.2-5.0.1) & Windows
 ├─ CONTRIBUTING.md · CHANGELOG.md
 └─ dist/                                 # built add-on zip, Claude bundles + demo outputs
 ```
 
 ```bash
+python -m unittest discover tests         # 18 Blender-free unit + contract tests
 python tests/e2e_test.py                  # 72 checks against real Blender (headless, isolated profile)
 python examples/demo_scene.py             # build the demo scene in your open Blender session
 python scripts/build_addon.py             # rebuild dist/shadevane-0.6.0.zip
 python scripts/build_claude_bundles.py    # rebuild the Claude .mcpb / skill zip / plugin zip
 ```
 
-The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 33 tools, MCP resources and prompts (7 each), Cycles render (single and multi-angle image blocks, a labelled contact sheet with one image block), a before/after comparison image, an MP4 turntable with state restoration, keyframe insert/interpolate/delete, glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints (auto-checkpoint, in-session restore, pre-restore safety copy), request ids / idempotency / status & history, scene validation, seeded scatter, procedural materials, atmosphere presets, `run_python` error paths, token rejection, and malformed requests.
+`python -m unittest discover tests` needs no Blender: it checks the MCP protocol (initialize,
+tools/list, resources/prompts, error codes, stdio subprocess), `install_mcp.py` config edits
+(JSON/TOML idempotence, backups, dry-run), bundle contents, and a schema/handler contract test
+that parses `@handler` signatures in `ops.py` and fails if a `TOOLS` entry drifts.
 
-**Adding a tool** takes three edits: a `@handler("name")` function in `ops.py`, a schema entry in `TOOLS` in `shadevane_mcp_server.py`, and a test step in `tests/e2e_test.py`.
+The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 33 tools, MCP resources and prompts (7 each), Cycles render (single and multi-angle image blocks, a labelled contact sheet with one image block), a before/after comparison image, an MP4 turntable with state restoration, keyframe insert/interpolate/delete, glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints (auto-checkpoint, in-session restore, pre-restore safety copy), request ids / idempotency / status & history, scene validation, seeded scatter, procedural materials, Geometry Nodes & material recipes, atmosphere presets, `run_python` error paths, token rejection, and malformed requests.
+
+**Adding a tool** takes three edits: a `@handler("name")` function in `ops.py`, a schema entry in `TOOLS` in `shadevane_mcp_server.py`, and a test step in `tests/e2e_test.py` — the contract test catches any schema/handler drift immediately.
 
 ## Contributing
 

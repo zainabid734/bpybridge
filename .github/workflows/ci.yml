@@ -23,6 +23,9 @@ jobs:
       - name: Byte-compile all Python sources
         run: python -m compileall -q blender_addon mcp_server scripts tests examples claude
 
+      - name: Blender-free unit and contract tests
+        run: python -m unittest discover tests -v
+
       - name: MCP server CLI smoke test
         run: |
           python mcp_server/shadevane_mcp_server.py --version
@@ -107,3 +110,45 @@ jobs:
 
       - name: Run end-to-end test suite
         run: python tests/e2e_test.py --blender "$HOME/blender/blender"
+
+  windows-e2e:
+    name: E2E tests (Windows, Blender 4.0.2)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      BLENDER_DIR: ${{ github.workspace }}/.blender
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Cache Blender
+        id: cache-blender
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.BLENDER_DIR }}
+          key: blender-4.0.2-windows-x64-v1
+
+      - name: Download Blender
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = 'https://download.blender.org/release/Blender4.0/blender-4.0.2-windows-x64.zip'
+          $zip = Join-Path $env:RUNNER_TEMP 'blender.zip'
+          $extract = Join-Path $env:RUNNER_TEMP 'blender-extract'
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $extract -Force
+          $inner = Get-ChildItem -Path $extract -Directory | Select-Object -First 1
+          New-Item -ItemType Directory -Force -Path $env:BLENDER_DIR | Out-Null
+          Copy-Item -Path (Join-Path $inner.FullName '*') -Destination $env:BLENDER_DIR -Recurse -Force
+          & (Join-Path $env:BLENDER_DIR 'blender.exe') --version
+
+      - name: Blender-free unit and contract tests
+        run: python -m unittest discover tests -v
+
+      - name: Run end-to-end test suite
+        shell: pwsh
+        run: python tests/e2e_test.py --blender (Join-Path $env:BLENDER_DIR 'blender.exe')

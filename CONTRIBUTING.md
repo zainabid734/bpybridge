@@ -30,10 +30,16 @@ Requirements: Python 3.8+ and Blender 3.6+ (the scripts auto-detect `blender`; o
 ## Running the tests
 
 ```bash
+python -m unittest discover tests         # no Blender required (unit + contract tests)
 python tests/e2e_test.py
 # or point it at a specific Blender:
 python tests/e2e_test.py --blender "/path/to/blender"
 ```
+
+The unit suite covers MCP protocol dispatch and stdio transport, `install_mcp.py` JSON/TOML
+edits (idempotence, backups, dry-run), bundle contents, and a contract test that parses the
+`@handler` signatures in `ops.py` and compares them with `TOOLS` in the server (parameter names,
+required fields, enum values). It fails fast if a tool schema and its handler drift.
 
 The end-to-end suite launches Blender headless with `--factory-startup` and a throw-away
 `BLENDER_USER_SCRIPTS` folder, so your real Blender setup is never touched. It then drives the MCP
@@ -43,7 +49,8 @@ blocks, glb/obj/fbx/stl export + import, `.blend` save, checkpoints (auto-checkp
 scene validation, seeded scatter, procedural materials, atmosphere presets, `run_python` error
 paths, token rejection and malformed HTTP requests. A full run takes well under a minute.
 
-CI runs the same suite on Ubuntu with Blender 4.0.2, 4.2.3, 4.5.0 and 5.0.1 (see
+CI runs the unit/contract suite on Ubuntu and Windows, plus the e2e suite on Ubuntu with Blender
+4.0.2, 4.2.3, 4.5.0 and 5.0.1 and on Windows with Blender 4.0.2 (see
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 ## Adding a new MCP tool
