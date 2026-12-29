@@ -177,18 +177,6 @@ These renders were made by **Codex (`gpt-6-luna`)** driving a live Blender sessi
 
 *Detailed follow-up pass — varied timber/stone architecture, tiled roofs, lanterns, market props, fountain and gatehouse, refined via multi-angle visual inspection.*
 
-### Launch video
-
-![Shadevane launch video poster](dist/shadevane-launch-poster.png)
-
-[`dist/shadevane-launch-video.mp4`](dist/shadevane-launch-video.mp4) — a 40-second 1280×720 showcase film with title cards, Ken Burns moves over the gallery renders, a live Cycles orbit of the demo scene, and a procedurally generated soundtrack. It is built entirely headless with **Blender closed** (Python stdlib + Blender's built-in sequencer/FFmpeg — no PIL, numpy or external audio):
-
-```bash
-python scripts/make_launch_video.py                     # full 40s film + poster
-python scripts/make_launch_video.py --quick             # fast preview (6 orbit frames)
-python scripts/make_launch_video.py --blender /path/to/blender --samples 12
-```
-
 ## How it works
 
 ```mermaid
@@ -397,9 +385,7 @@ shadevane/
 ├─ claude/                               # skill/, plugin/, generated mcpb/
 ├─ scripts/                              # build_addon · install_addon · install_mcp · build_claude_bundles
 │  ├─ headless_bridge.py                 # headless Blender bridge launcher (--check / --smoke)
-│  ├─ headless_bridge_blender.py         # Blender-side add-on install + bridge pump
-│  ├─ make_launch_video.py               # headless launch film generator (stdlib + Blender VSE)
-│  └─ launch_video_blender.py            # Blender-side orbit render + VSE timeline
+│  └─ headless_bridge_blender.py         # Blender-side add-on install + bridge pump
 ├─ configs/                              # ready-made MCP config snippets
 ├─ examples/demo_scene.py                # builds + renders the demo picture above
 ├─ tests/                                # test_unit.py (no Blender) + blender_harness.py + e2e_test.py
