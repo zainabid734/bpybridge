@@ -300,4 +300,16 @@ that partially succeeded.
  "color_a": "#223344", "color_b": "#ccaa77", "scale": 6.0, "assign_to": ["Wall_North"]}
 ```
 
+```json
+// optimize_mesh — triangle budget + LODs (headless-safe data API, bakes modifiers)
+{"object": "HeroProp", "target_triangles": 2000, "lod_count": 2, "lod_floor": 0.2}
+// or keep the original and create HeroProp_OPT: {"object": "HeroProp", "ratio": 0.5, "keep_original": true}
+
+// create_collision_mesh — CONVEX_HULL (*_UCX) | BOX (*_UBX) | MESH_COPY (*_COL)
+{"object": "HeroProp", "shape": "CONVEX_HULL", "hide_render": true}
+
+// pack_uvs — padded UV atlas, no edit-mode context required
+{"object": "HeroProp", "island_margin": 0.02, "uv_layer": "UVMap"}
+```
+
 Full preset tables, parameters and workflow: [`advanced-tools.md`](advanced-tools.md).

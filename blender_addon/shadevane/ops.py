@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from array import array
 import base64
+import collections
 import contextlib
 import difflib
 import io
@@ -3259,3 +3260,329 @@ def op_edit_material_nodes(
     summary = _material_summary(mat)
     summary.update({"recipe": key, "node_count": len(nt.nodes), "assigned": assigned})
     return summary
+
+
+# ---------------------------------------------------------------------------
+# Game-dev helpers (LODs, collision meshes, UV packing)
+# ---------------------------------------------------------------------------
+
+def _evaluated_mesh(ob):
+    """Bake modifiers into a standalone Mesh without relying on bpy.ops context."""
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    eval_ob = ob.evaluated_get(depsgraph)
+    try:
+        return bpy.data.meshes.new_from_object(
+            eval_ob, preserve_all_data_layers=True, depsgraph=depsgraph
+        )
+    except TypeError:  # older Blender builds
+        return bpy.data.meshes.new_from_object(eval_ob)
+
+
+def _mesh_triangles(mesh):
+    return sum(max(0, len(p.vertices) - 2) for p in mesh.polygons)
+
+
+def _decimated_copy(mesh, ratio):
+    """Return a mesh with DECIMATE COLLAPSE applied, using only the data API."""
+    ratio = max(0.001, min(1.0, float(ratio)))
+    if ratio >= 0.999:
+        return mesh.copy()
+    tmp_ob = bpy.data.objects.new("_shadevane_decimate_tmp", mesh)
+    _scene().collection.objects.link(tmp_ob)
+    try:
+        mod = tmp_ob.modifiers.new("Decimate", "DECIMATE")
+        mod.decimate_type = "COLLAPSE"
+        mod.ratio = ratio
+        try:
+            mod.use_collapse_triangulate = False
+        except AttributeError:
+            pass
+        depsgraph = bpy.context.evaluated_depsgraph_get()
+        eval_ob = tmp_ob.evaluated_get(depsgraph)
+        return bpy.data.meshes.new_from_object(
+            eval_ob, preserve_all_data_layers=True, depsgraph=depsgraph
+        )
+    finally:
+        bpy.data.objects.remove(tmp_ob, do_unlink=True)
+
+
+def _drop_mesh(mesh):
+    if mesh is not None and mesh.users == 0:
+        bpy.data.meshes.remove(mesh)
+
+
+def _link_like(source, new_ob, name):
+    new_ob.name = name
+    new_ob.matrix_world = source.matrix_world.copy()
+    cols = list(source.users_collection)
+    if cols:
+        for coll in cols:
+            coll.objects.link(new_ob)
+    else:
+        _link_object(new_ob)
+    return new_ob
+
+
+@handler("optimize_mesh")
+def op_optimize_mesh(object, target_triangles=None, ratio=None, lod_count=0,
+                     lod_floor=0.2, keep_original=False):
+    """Decimate a mesh to a triangle budget and optionally generate LOD copies."""
+    ob = _get_object(object)
+    if ob.type != "MESH" or ob.data is None:
+        raise OpError(f"Object '{object}' is not a mesh (type={ob.type}).")
+    src = _evaluated_mesh(ob)
+    before = _mesh_triangles(src)
+    if before <= 0:
+        _drop_mesh(src)
+        raise OpError(f"Mesh '{object}' has no triangles to optimize.")
+
+    if target_triangles is not None:
+        budget = int(target_triangles)
+        if budget < 1:
+            _drop_mesh(src)
+            raise OpError("target_triangles must be >= 1.")
+        decimate_ratio = min(1.0, budget / before)
+    elif ratio is not None:
+        decimate_ratio = max(0.001, min(1.0, float(ratio)))
+    else:
+        _drop_mesh(src)
+        raise OpError("Provide target_triangles or ratio.")
+
+    optimized = _decimated_copy(src, decimate_ratio)
+    after = _mesh_triangles(optimized)
+    base_name = ob.name
+    if keep_original:
+        result_ob = _link_like(ob, bpy.data.objects.new(base_name + "_OPT", optimized), base_name + "_OPT")
+        result_ob["shadevane_optimized_from"] = base_name
+        result_ob["shadevane_triangles"] = after
+        target = result_ob.name
+    else:
+        old_mesh = ob.data
+        for mod in list(ob.modifiers):
+            ob.modifiers.remove(mod)
+        ob.data = optimized
+        _drop_mesh(old_mesh)
+        target = ob.name
+    _drop_mesh(src)
+    _update_view()
+
+    lods = []
+    count = max(0, min(8, int(lod_count or 0)))
+    floor = max(0.01, min(0.95, float(lod_floor)))
+    for level in range(1, count + 1):
+        lod_target = max(4, int(after * max(floor, 0.5 ** level)))
+        lod_ratio = min(1.0, lod_target / max(1, after))
+        lod_mesh = _decimated_copy(optimized, lod_ratio)
+        lod_name = f"{base_name}_LOD{level}"
+        lod_ob = _link_like(ob, bpy.data.objects.new(lod_name, lod_mesh), lod_name)
+        lod_ob["shadevane_lod"] = level
+        lod_ob["shadevane_lod_base"] = base_name
+        lod_ob.hide_render = True
+        lods.append({"name": lod_ob.name, "lod": level, "triangles": _mesh_triangles(lod_mesh),
+                     "ratio": round(lod_ratio, 4), "hide_render": True})
+
+    return {
+        "object": target,
+        "source": base_name,
+        "triangles_before": before,
+        "triangles_after": after,
+        "ratio": round(after / before, 4),
+        "lods": lods,
+        "keep_original": bool(keep_original),
+    }
+
+
+@handler("create_collision_mesh")
+def op_create_collision_mesh(object, shape="CONVEX_HULL", name=None, hide_render=True):
+    """Create a named collision proxy (CONVEX_HULL, BOX or MESH_COPY)."""
+    ob = _get_object(object)
+    if ob.type != "MESH" or ob.data is None:
+        raise OpError(f"Object '{object}' is not a mesh (type={ob.type}).")
+    key = str(shape or "CONVEX_HULL").upper().replace("-", "_").replace(" ", "_")
+    if key not in {"CONVEX_HULL", "BOX", "MESH_COPY"}:
+        raise OpError(f"Unknown collision shape '{shape}'. Use CONVEX_HULL, BOX or MESH_COPY.")
+    src = _evaluated_mesh(ob)
+    suffix = {"CONVEX_HULL": "UCX", "BOX": "UBX", "MESH_COPY": "COL"}[key]
+    coll_name = name or f"{ob.name}_{suffix}"
+
+    if key == "MESH_COPY":
+        mesh = src.copy()
+    elif key == "BOX":
+        coords = [v.co for v in src.vertices]
+        if not coords:
+            _drop_mesh(src)
+            raise OpError(f"Mesh '{object}' has no vertices.")
+        mins = [min(c[i] for c in coords) for i in range(3)]
+        maxs = [max(c[i] for c in coords) for i in range(3)]
+        x0, y0, z0 = mins
+        x1, y1, z1 = maxs
+        mesh = bpy.data.meshes.new(coll_name)
+        mesh.from_pydata(
+            [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+             (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)],
+            [],
+            [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4),
+             (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)],
+        )
+        mesh.update()
+    else:  # CONVEX_HULL
+        bm = bmesh.new()
+        try:
+            bm.from_mesh(src)
+            if len(bm.verts) < 4:
+                raise OpError(f"Mesh '{object}' has too few vertices for a convex hull.")
+            res = bmesh.ops.convex_hull(bm, input=list(bm.verts), use_existing_faces=False)
+            unwanted = [g for k in ("geom_interior", "geom_unused") for g in res.get(k, [])]
+            unwanted = [g for g in unwanted if g.is_valid]
+            if unwanted:
+                bmesh.ops.delete(bm, geom=unwanted, context="VERTS")
+            mesh = bpy.data.meshes.new(coll_name)
+            bm.to_mesh(mesh)
+            mesh.update()
+        except OpError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            raise OpError(f"Convex hull failed for '{object}': {exc}") from exc
+        finally:
+            bm.free()
+    _drop_mesh(src)
+
+    coll_ob = _link_like(ob, bpy.data.objects.new(coll_name, mesh), coll_name)
+    coll_ob["shadevane_collision"] = key
+    coll_ob["shadevane_collision_source"] = ob.name
+    coll_ob.hide_render = bool(hide_render)
+    _update_view()
+    return {
+        "object": coll_ob.name,
+        "source": ob.name,
+        "shape": key,
+        "triangles": _mesh_triangles(mesh),
+        "collision_flag": key,
+        "hide_render": bool(coll_ob.hide_render),
+    }
+
+
+@handler("pack_uvs")
+def op_pack_uvs(object, island_margin=0.02, uv_layer=None):
+    """Project connected faces into a padded UV atlas (no edit-mode context needed)."""
+    ob = _get_object(object)
+    if ob.type != "MESH" or ob.data is None:
+        raise OpError(f"Object '{object}' is not a mesh (type={ob.type}).")
+    mesh = ob.data
+    polys = list(mesh.polygons)
+    if not polys:
+        raise OpError(f"Mesh '{object}' has no faces to unwrap.")
+    margin = max(0.0, min(0.2, float(island_margin)))
+
+    def dominant_axis(normal):
+        ax = max(range(3), key=lambda i: abs(normal[i]))
+        return (ax, 1 if normal[ax] >= 0 else -1)
+
+    def project(co, ax):
+        if ax == 0:
+            return (co.y, co.z)
+        if ax == 1:
+            return (co.x, co.z)
+        return (co.x, co.y)
+
+    axes = [dominant_axis(p.normal) for p in polys]
+    edge_faces = collections.defaultdict(list)
+    for idx, poly in enumerate(polys):
+        for key in poly.edge_keys:
+            edge_faces[key].append(idx)
+
+    seen = set()
+    islands = []
+    for seed in range(len(polys)):
+        if seed in seen:
+            continue
+        seen.add(seed)
+        group = [seed]
+        stack = [seed]
+        while stack:
+            cur = stack.pop()
+            for key in polys[cur].edge_keys:
+                for nb in edge_faces.get(key, ()):
+                    if nb not in seen and axes[nb] == axes[cur]:
+                        seen.add(nb)
+                        group.append(nb)
+                        stack.append(nb)
+        ax = axes[seed][0]
+        faces = []
+        xmin = ymin = float("inf")
+        xmax = ymax = float("-inf")
+        area = 0.0
+        for idx in group:
+            pts = []
+            for vi in polys[idx].vertices:
+                u, v = project(mesh.vertices[vi].co, ax)
+                pts.append((u, v))
+                xmin, xmax = min(xmin, u), max(xmax, u)
+                ymin, ymax = min(ymin, v), max(ymax, v)
+            faces.append((idx, pts))
+        w, h = max(1e-6, xmax - xmin), max(1e-6, ymax - ymin)
+        area = sum(
+            abs(sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1]
+                    for i in range(len(pts)))) * 0.5
+            for _, pts in faces
+        )
+        islands.append({
+            "axis": "XYZ"[ax] + ("+" if axes[seed][1] > 0 else "-"),
+            "faces": faces,
+            "origin": (xmin, ymin),
+            "width": w,
+            "height": h,
+            "area": area,
+        })
+
+    # Shelf-pack once with zero padding to find the uniform scale that fits [0, 1 - 2*margin].
+    def shelf_pack(items, pad):
+        placements = []
+        cursor_x = pad
+        cursor_y = pad
+        shelf_h = 0.0
+        for isl in items:
+            w, h = isl["width"], isl["height"]
+            if cursor_x > pad and cursor_x + w + pad > 1.0:
+                cursor_x = pad
+                cursor_y += shelf_h + pad
+                shelf_h = 0.0
+            placements.append((cursor_x, cursor_y))
+            cursor_x += w + pad
+            shelf_h = max(shelf_h, h)
+        return placements, cursor_y + shelf_h + pad
+
+    ordered = sorted(islands, key=lambda i: i["height"], reverse=True)
+    _, raw_h = shelf_pack(ordered, 0.0)
+    raw_w = sum(i["width"] for i in ordered)
+    span = max(1e-6, 1.0 - 2.0 * margin)
+    scale = min(span / max(raw_w, 1e-6), span / max(raw_h, 1e-6), 1.0)
+    placements = shelf_pack(
+        [{**i, "width": i["width"] * scale, "height": i["height"] * scale} for i in ordered], margin
+    )[0]
+    by_index = {}
+    for isl, pos in zip(ordered, placements):
+        for idx, _ in isl["faces"]:
+            by_index[idx] = (isl, pos)
+
+    uv = mesh.uv_layers.get(uv_layer) if uv_layer else mesh.uv_layers.active
+    if uv is None:
+        uv = mesh.uv_layers.new(name=uv_layer or "UVMap")
+    coverage = 0.0
+    for idx, poly in enumerate(polys):
+        isl, (ox, oy) = by_index[idx]
+        xmin, ymin = isl["origin"]
+        for loop_idx, vi in zip(range(poly.loop_start, poly.loop_start + poly.loop_total), poly.vertices):
+            u, v = project(mesh.vertices[vi].co, isl["axis"][0])
+            uv.data[loop_idx].uv = ((u - xmin) * scale + ox, (v - ymin) * scale + oy)
+        coverage += isl["area"] * scale * scale / len(isl["faces"])
+
+    mesh.update()
+    return {
+        "object": ob.name,
+        "uv_layer": uv.name,
+        "islands": len(islands),
+        "faces": len(polys),
+        "margin": margin,
+        "coverage": round(min(1.0, coverage), 4),
+    }

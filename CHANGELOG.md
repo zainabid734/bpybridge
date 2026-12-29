@@ -22,6 +22,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   writes the same discovery file as the GUI add-on, and supports `--check` (ping a running bridge)
   and `--smoke` (start, verify, stop). Ctrl+C / SIGTERM shuts Blender down cleanly and removes the
   discovery file.
+- **Game-dev helpers** — `optimize_mesh` (triangle budget / ratio + optional `_LOD1..N` copies),
+  `create_collision_mesh` (`CONVEX_HULL` / `BOX` / `MESH_COPY` proxies flagged for export), and
+  `pack_uvs` (connected-face UV atlas with `island_margin`). All use Blender's data API, so they
+  work headless with no edit-mode context.
 - **Headless launch video generator** — `scripts/make_launch_video.py` builds a 40-second
   `dist/shadevane-launch-video.mp4` + poster entirely with Blender closed: pure-stdlib PNG/WAV
   generators, a Cycles orbit of `demo_scene.blend`, Ken Burns gallery shots, animated title and
@@ -36,14 +40,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   `triplanar_mapping`, `gradient_ramp` or `emissive_mask` recipe and can assign it to objects.
   Socket/node names are resolved across Blender versions, and `get_scene_info(detail="full")`
   now includes `node_group` on `NODES` modifiers.
-- End-to-end suite expanded from 60 to **73** checks (schema exposure, idempotent replay and
+- End-to-end suite expanded from 60 to **76** checks (schema exposure, idempotent replay and
   argument-mismatch rejection, observed `queued -> running -> done` transitions during an in-flight
   call, compact result summary, unknown/missing/invalid id errors, one e2e check per Geometry Nodes
-  preset, one per material recipe, and a headless launcher `--smoke` / `--check` smoke test).
+  preset, one per material recipe, a headless launcher `--smoke` / `--check` smoke test, and one
+  check per game-dev helper).
 
 ### Changed
 
-- Docs, skill, prompt templates and the landing page updated for **33 tools**.
+- Docs, skill, prompt templates and the landing page updated for **36 tools**.
 
 ### Fixed
 

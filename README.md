@@ -128,7 +128,7 @@ shuts down the bridge cleanly and removes its discovery file. In headless mode u
 
 **Yes — Shadevane.** It is an open-source MCP bridge that connects a live Blender window to
 **Codex**, **Cursor**, **Claude Desktop**, **Claude Code**, **Antigravity** and any other MCP client.
-It exposes 33 tools (scene inspection, primitives, procedural materials, scattering, modifiers,
+It exposes 36 tools (scene inspection, primitives, procedural materials, scattering, modifiers,
 cameras/lights, atmosphere presets, single and multi-angle rendering with inline images or contact
 sheets, before/after comparison images, turntable MP4 renders, keyframes, viewport screenshots,
 scene validation, checkpoints, in-session rollback & request history, export/import, save, `run_python`)
@@ -270,7 +270,7 @@ Sources: `claude/skill/shadevane/` (shared skill + CLI), `claude/plugin/` (marke
 
 ## Tools
 
-33 tools are exposed to the agent:
+36 tools are exposed to the agent:
 
 | Tool | What it does |
 |---|---|
@@ -285,6 +285,9 @@ Sources: `claude/skill/shadevane/` (shared skill + CLI), `claude/plugin/` (marke
 | `add_modifier` | Any modifier (SUBSURF, BEVEL, ARRAY, SOLIDIFY, MIRROR, BOOLEAN, …) with property values |
 | `add_geo_nodes` | Version-safe Geometry Nodes preset (`scatter_on_faces`, `array_along_curve`, `instance_points`, `grid_array`) with a generated node group |
 | `edit_material_nodes` | Procedural shader graph recipe (`triplanar_mapping`, `gradient_ramp`, `emissive_mask`) with optional assignment |
+| `optimize_mesh` | Decimate a mesh to a triangle budget or ratio and optionally generate flagged `_LOD1..N` copies for game engines |
+| `create_collision_mesh` | Create a named `_UCX` convex hull, `_UBX` bounding box or `_COL` mesh-copy collision proxy, flagged for export |
+| `pack_uvs` | Generate a non-overlapping, margin-padded UV atlas from connected faces by dominant normal axis |
 | `create_camera` | Camera aimed via `look_at` or `rotation`, focal length; becomes the scene camera |
 | `add_light` | POINT / SUN / SPOT / AREA with energy, colour, size, cone angle, `look_at` |
 | `set_render_settings` | Engine (CYCLES / EEVEE / WORKBENCH), resolution, samples, film transparency, frames, camera, world, output format |
@@ -313,7 +316,7 @@ Sources: `claude/skill/shadevane/` (shared skill + CLI), `claude/plugin/` (marke
 
 ## Prompt templates & agent references
 
-Shadevane ships **templates and references** that help agents use all 33 tools correctly and
+Shadevane ships **templates and references** that help agents use all 36 tools correctly and
 safely — plan before big builds, inspect visually from multiple angles, and checkpoint before
 risky edits:
 
@@ -321,7 +324,7 @@ risky edits:
 |---|---|
 | [`templates/AGENTS.md`](templates/AGENTS.md) | Drop-in rules file for Codex (`AGENTS.md`), Claude Code (`CLAUDE.md`), Cursor (`.cursorrules`), etc. |
 | [`templates/prompts/`](templates/prompts/) | 7 copy-paste task prompts: product shot, low-poly asset, safe scene edit, material/lighting study, turntable animation, export deliverable, **complete environment** |
-| [`references/tool-cookbook.md`](references/tool-cookbook.md) | Exact JSON arguments for all 33 tools |
+| [`references/tool-cookbook.md`](references/tool-cookbook.md) | Exact JSON arguments for all 36 tools |
 | [`references/advanced-tools.md`](references/advanced-tools.md) | Presets and recipes for validation, scatter, procedural materials and atmosphere |
 | [`references/visual-inspection.md`](references/visual-inspection.md) | Multi-angle feedback loop: cheap preview → LOOK → list defects → fix → re-preview |
 | [`references/environment-composition.md`](references/environment-composition.md) | Spatial planning, scale anchors, layered builds for rooms / streets / landscapes |
@@ -407,7 +410,7 @@ shadevane/
 
 ```bash
 python -m unittest discover tests         # 19 Blender-free unit + contract tests
-python tests/e2e_test.py                  # 73 checks against real Blender (headless, isolated profile)
+python tests/e2e_test.py                  # 76 checks against real Blender (headless, isolated profile)
 python examples/demo_scene.py             # build the demo scene in your open Blender session
 python scripts/build_addon.py             # rebuild dist/shadevane-0.6.0.zip
 python scripts/build_claude_bundles.py    # rebuild the Claude .mcpb / skill zip / plugin zip
@@ -418,7 +421,7 @@ tools/list, resources/prompts, error codes, stdio subprocess), `install_mcp.py` 
 (JSON/TOML idempotence, backups, dry-run), bundle contents, and a schema/handler contract test
 that parses `@handler` signatures in `ops.py` and fails if a `TOOLS` entry drifts.
 
-The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 33 tools, MCP resources and prompts (7 each), Cycles render (single and multi-angle image blocks, a labelled contact sheet with one image block), a before/after comparison image, an MP4 turntable with state restoration, keyframe insert/interpolate/delete, glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints (auto-checkpoint, in-session restore, pre-restore safety copy), request ids / idempotency / status & history, scene validation, seeded scatter, procedural materials, Geometry Nodes & material recipes, atmosphere presets, `run_python` error paths, token rejection, malformed requests, and the headless bridge launcher (`--smoke`, `--check`).
+The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 36 tools, MCP resources and prompts (7 each), Cycles render (single and multi-angle image blocks, a labelled contact sheet with one image block), a before/after comparison image, an MP4 turntable with state restoration, keyframe insert/interpolate/delete, glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints (auto-checkpoint, in-session restore, pre-restore safety copy), request ids / idempotency / status & history, scene validation, seeded scatter, procedural materials, Geometry Nodes & material recipes, atmosphere presets, `run_python` error paths, token rejection, malformed requests, and the headless bridge launcher (`--smoke`, `--check`).
 
 **Adding a tool** takes three edits: a `@handler("name")` function in `ops.py`, a schema entry in `TOOLS` in `shadevane_mcp_server.py`, and a test step in `tests/e2e_test.py` — the contract test catches any schema/handler drift immediately.
 
@@ -451,7 +454,7 @@ The bridge itself is done. What comes next deepens the **look → judge → fix*
 - **Request IDs + idempotency** — shipped: `request_id` on mutating calls, recorded in `get_request_history`, plus `get_request_status`.
 - **Headless bridge launcher** — shipped: `scripts/headless_bridge.py` runs Blender in `--background` as a CI or render-farm worker.
 - **Geometry Nodes / material graph presets** — shipped: `add_geo_nodes` and `edit_material_nodes`.
-- **Game-dev helpers** — `optimize_mesh` (triangle budget / LODs), collision meshes, UV packing.
+- **Game-dev helpers** — shipped: `optimize_mesh` (triangle budget / LODs), `create_collision_mesh`, `pack_uvs`.
 
 ### Then — v0.8 "trust & distribution"
 

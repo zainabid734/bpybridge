@@ -218,6 +218,7 @@ def main(argv=None):
             "render_multiview", "render_turntable", "keyframe_object", "compare_renders", "create_checkpoint",
             "list_checkpoints", "restore_checkpoint", "get_request_history", "get_request_status",
             "validate_scene", "scatter_objects", "build_material", "set_atmosphere",
+            "optimize_mesh", "create_collision_mesh", "pack_uvs",
         }
         assert expected <= names, f"missing: {expected - names}"
         for t in res["tools"]:
@@ -791,7 +792,7 @@ def main(argv=None):
     # ---- request IDs, idempotency and status -------------------------------
     def t_request_id_schema():
         res = mcp.request("tools/list")["result"]["tools"]
-        assert len(res) == 33, f"expected 33 tools, got {len(res)}"
+        assert len(res) == 36, f"expected 36 tools, got {len(res)}"
         by = {t["name"]: t for t in res}
         for mutating in ("create_primitive", "delete_objects", "run_python", "render_image",
                          "add_geo_nodes", "edit_material_nodes", "get_request_status"):
@@ -799,7 +800,7 @@ def main(argv=None):
         for ro in ("get_scene_info", "ping", "list_checkpoints", "get_request_history",
                    "render_multiview", "render_turntable", "compare_renders", "validate_scene"):
             assert "request_id" not in by[ro]["inputSchema"]["properties"], ro
-        return "33 tools; request_id on mutating tools only"
+        return "36 tools; request_id on mutating tools only"
 
     check("request_id is exposed on mutating tools only", t_request_id_schema)
 
@@ -1081,6 +1082,74 @@ def main(argv=None):
         return f"{data['node_count']} shader nodes, multi-object assignment + validation"
 
     check("edit_material_nodes emissive_mask builds a graph and validates inputs", t_material_emissive)
+
+    # ---- game-dev helpers -------------------------------------------------
+    def t_optimize_mesh():
+        jdata(tool("create_primitive", {"type": "ico_sphere", "name": "GameSphere",
+                                        "subdivisions": 4, "radius": 1.0, "location": [9, 0, 0]}))
+        data = jdata(tool("optimize_mesh", {"object": "GameSphere", "target_triangles": 320, "lod_count": 2}))
+        assert data["triangles_before"] > 1000, data
+        assert 0 < data["triangles_after"] <= 320, data
+        assert len(data["lods"]) == 2, data
+        assert data["lods"][0]["triangles"] >= data["lods"][1]["triangles"], data["lods"]
+        flags = jdata(tool("run_python", {"code": (
+            "import bpy\n"
+            "result = {o.name: (o.get('shadevane_lod'), o.get('shadevane_lod_base'), o.hide_render)\n"
+            "           for o in bpy.data.objects if o.get('shadevane_lod') is not None}\n"
+        )}))["result"]
+        assert flags["GameSphere_LOD1"] == [1, "GameSphere", True], flags
+        assert flags["GameSphere_LOD2"] == [2, "GameSphere", True], flags
+        orig = jdata(tool("run_python", {"code": (
+            "import bpy\n"
+            "result = sum(len(p.vertices) - 2 for p in bpy.data.objects['GameSphere'].data.polygons)\n"
+        )}))["result"]
+        copy = jdata(tool("optimize_mesh", {"object": "GameSphere", "ratio": 0.5, "keep_original": True}))
+        assert copy["object"] == "GameSphere_OPT" and copy["triangles_before"] == orig, copy
+        jdata(tool("delete_objects", {"names": ["GameSphere", "GameSphere_OPT",
+                                                "GameSphere_LOD1", "GameSphere_LOD2"]}))
+        return f"{data['triangles_before']} -> {data['triangles_after']} tris + 2 LODs"
+
+    check("optimize_mesh decimates to budget and generates LODs", t_optimize_mesh)
+
+    def t_create_collision_mesh():
+        jdata(tool("create_primitive", {"type": "monkey", "name": "GameProp",
+                                        "location": [11, 0, 0], "size": 1.5}))
+        created = []
+        for shape in ("CONVEX_HULL", "BOX", "MESH_COPY"):
+            d = jdata(tool("create_collision_mesh", {"object": "GameProp", "shape": shape}))
+            assert d["shape"] == shape and d["collision_flag"] == shape and d["triangles"] > 0, d
+            assert d["hide_render"] is True, d
+            created.append(d["object"])
+        flags = jdata(tool("run_python", {"code": (
+            "import bpy\n"
+            "result = {o.name: (o.get('shadevane_collision'), o.get('shadevane_collision_source'))\n"
+            "           for o in bpy.data.objects if o.get('shadevane_collision')}\n"
+        )}))["result"]
+        assert flags["GameProp_UCX"] == ["CONVEX_HULL", "GameProp"], flags
+        assert flags["GameProp_UBX"] == ["BOX", "GameProp"], flags
+        assert flags["GameProp_COL"] == ["MESH_COPY", "GameProp"], flags
+        jdata(tool("delete_objects", {"names": ["GameProp"] + created}))
+        return "UCX hull, UBX box and COL mesh copy flagged for export"
+
+    check("create_collision_mesh builds hull, box and mesh-copy proxies", t_create_collision_mesh)
+
+    def t_pack_uvs():
+        jdata(tool("create_primitive", {"type": "cube", "name": "UVCube", "location": [13, 0, 0]}))
+        d = jdata(tool("pack_uvs", {"object": "UVCube", "island_margin": 0.03, "uv_layer": "GameUV"}))
+        assert d["uv_layer"] == "GameUV" and d["islands"] >= 1 and d["faces"] == 6, d
+        assert d["coverage"] > 0, d
+        uv = jdata(tool("run_python", {"code": (
+            "import bpy\n"
+            "m = bpy.data.objects['UVCube'].data\n"
+            "coords = [tuple(d.uv) for d in m.uv_layers['GameUV'].data]\n"
+            "result = {'count': len(coords),\n"
+            "          'in_range': all(0 <= a <= 1 and 0 <= b <= 1 for a, b in coords)}\n"
+        )}))["result"]
+        assert uv["count"] == 24 and uv["in_range"], uv
+        jdata(tool("delete_objects", {"names": ["UVCube"]}))
+        return f"{d['islands']} islands, coverage {d['coverage']}, UVs in [0,1]"
+
+    check("pack_uvs builds a padded UV atlas", t_pack_uvs)
 
     # ---- selection / deletion / errors ------------------------------------
     def t_select():

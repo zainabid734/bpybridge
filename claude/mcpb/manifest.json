@@ -66,6 +66,18 @@
       "description": "Apply a procedural material graph recipe, replacing the material's node tree with a version-safe shader graph."
     },
     {
+      "name": "optimize_mesh",
+      "description": "Decimate a mesh to a triangle budget (or ratio) and optionally generate LOD copies for game engines."
+    },
+    {
+      "name": "create_collision_mesh",
+      "description": "Create a named collision proxy object aligned with a mesh, for Unity/Unreal/Godot export."
+    },
+    {
+      "name": "pack_uvs",
+      "description": "Generate a non-overlapping UV atlas by grouping connected faces by dominant normal axis and shelf-packing the islands with a margin."
+    },
+    {
       "name": "create_camera",
       "description": "Create a camera."
     },

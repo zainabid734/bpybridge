@@ -429,6 +429,70 @@ TOOLS = [
         },
     },
     {
+        "name": "optimize_mesh",
+        "description": (
+            "Decimate a mesh to a triangle budget (or ratio) and optionally generate LOD copies "
+            "for game engines. Modifiers are baked using the data API (headless-safe); by default "
+            "the object's mesh is replaced, or set keep_original=true to create a <name>_OPT object "
+            "instead. LODs are named <name>_LOD1..N, hidden in render, and flagged with "
+            "shadevane_lod / shadevane_lod_base custom properties."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "object": {"type": "string", "description": "Mesh object to optimize."},
+                "target_triangles": {"type": "integer", "minimum": 1,
+                                    "description": "Maximum triangle budget (takes precedence over ratio)."},
+                "ratio": {"type": "number", "minimum": 0.001, "maximum": 1,
+                          "description": "Decimation ratio if target_triangles is not given."},
+                "lod_count": {"type": "integer", "minimum": 0, "maximum": 8,
+                              "description": "Number of LOD copies to generate (default 0)."},
+                "lod_floor": {"type": "number", "minimum": 0.01, "maximum": 0.95,
+                              "description": "Minimum LOD triangle fraction of the optimized mesh (default 0.2)."},
+                "keep_original": {"type": "boolean", "description": "Create a copy instead of replacing the mesh."},
+            },
+            "required": ["object"],
+        },
+    },
+    {
+        "name": "create_collision_mesh",
+        "description": (
+            "Create a named collision proxy object aligned with a mesh, for Unity/Unreal/Godot export. "
+            "Supports CONVEX_HULL (default, named <object>_UCX), BOX (bounding box, <object>_UBX), "
+            "and MESH_COPY (<object>_COL). Flagged with shadevane_collision and "
+            "shadevane_collision_source custom properties; hidden from render by default."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "object": {"type": "string", "description": "Source mesh object."},
+                "shape": {"type": "string", "enum": ["CONVEX_HULL", "BOX", "MESH_COPY"],
+                          "description": "Collision geometry type (default CONVEX_HULL)."},
+                "name": {"type": "string", "description": "Override the generated collider object name."},
+                "hide_render": {"type": "boolean", "description": "Hide the collider from renders (default true)."},
+            },
+            "required": ["object"],
+        },
+    },
+    {
+        "name": "pack_uvs",
+        "description": (
+            "Generate a non-overlapping UV atlas by grouping connected faces by dominant normal "
+            "axis and shelf-packing the islands with a margin. Pure data-API operation (no edit-mode "
+            "context), safe in background mode."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "object": {"type": "string", "description": "Mesh object to unwrap."},
+                "island_margin": {"type": "number", "minimum": 0, "maximum": 0.2,
+                                  "description": "UV-space padding between islands (default 0.02)."},
+                "uv_layer": {"type": "string", "description": "UV layer name to write (default active or UVMap)."},
+            },
+            "required": ["object"],
+        },
+    },
+    {
         "name": "create_camera",
         "description": "Create a camera. Give `look_at` (world point to aim at) or `rotation` in degrees. Becomes the scene camera when make_active is true or none exists.",
         "inputSchema": {
@@ -889,8 +953,9 @@ INSTRUCTIONS = (
     "You control a live Blender session through these tools. Start with get_scene_info to see what exists. "
     "Prefer the high-level tools (create_primitive, modify_object, add_modifier, add_geo_nodes, "
     "create_material, edit_material_nodes, build_material, assign_material, scatter_objects, "
-    "create_camera, add_light, set_render_settings, set_atmosphere, render_image, render_multiview, "
-    "render_turntable, keyframe_object, compare_renders) and use run_python for anything custom "
+    "optimize_mesh, create_collision_mesh, pack_uvs, create_camera, add_light, set_render_settings, "
+    "set_atmosphere, render_image, render_multiview, render_turntable, keyframe_object, compare_renders) "
+    "and use run_python for anything custom "
     "(procedural meshes with bmesh, drivers, ...). "
     "For complex builds: create_checkpoint before big edits, validate_scene to catch floating/clipping "
     "geometry, render_multiview(include_image=true) to inspect several angles (layout='sheet' gives one "

@@ -174,6 +174,25 @@ procedural pattern rather than one of `build_material`'s weathered presets.
 | `gradient_ramp` | Generated coordinates → Separate XYZ → Color Ramp → Base Color | `axis` (`X`/`Y`/`Z`), `color_a`, `color_b`, `roughness` |
 | `emissive_mask` | Noise → threshold Color Ramp → mixed Base Color + Emission Strength | `scale`, `threshold`, `strength`, `color_a`, `color_b` |
 
+## `optimize_mesh`, `create_collision_mesh`, `pack_uvs` — game-dev export prep
+
+All three use Blender's data API only (no edit-mode / viewport operators), so they work with
+Blender closed and no GUI context.
+
+| Tool | Output |
+|---|---|
+| `optimize_mesh` | Decimates to `target_triangles` (or `ratio`), bakes existing modifiers, and optionally creates `<name>_LOD1..N` (`shadevane_lod`, `shadevane_lod_base`, `hide_render=true`). Set `keep_original=true` to create `<name>_OPT` instead of replacing the mesh. |
+| `create_collision_mesh` | Creates `<name>_UCX` (`CONVEX_HULL`), `<name>_UBX` (`BOX`) or `<name>_COL` (`MESH_COPY`), aligned with the source transform and flagged with `shadevane_collision` / `shadevane_collision_source`. |
+| `pack_uvs` | Groups connected faces by dominant normal axis, shelf-packs the UV islands with `island_margin`, and returns island count and atlas coverage. |
+
+```json
+{"name": "optimize_mesh", "arguments": {
+  "object": "HeroProp", "target_triangles": 2000, "lod_count": 2, "lod_floor": 0.2
+}}
+{"name": "create_collision_mesh", "arguments": {"object": "HeroProp", "shape": "CONVEX_HULL"}}
+{"name": "pack_uvs", "arguments": {"object": "HeroProp", "island_margin": 0.02}}
+```
+
 ## Recommended combined workflow
 
 ```
