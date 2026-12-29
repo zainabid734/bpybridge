@@ -1279,6 +1279,41 @@ def main(argv=None):
 
     check("bridge validates malformed requests", t_bad_json)
 
+    # ---- headless launcher smoke -----------------------------------------
+    def t_headless_launcher():
+        original_discovery = DISCOVERY.read_bytes() if DISCOVERY.exists() else None
+        try:
+            launcher = str(ROOT / "scripts" / "headless_bridge.py")
+            cmd = [
+                sys.executable, launcher, "--blender", blender, "--port", "9976",
+                "--factory-startup", "--file", str(work / "e2e_scene.blend"),
+                "--output-dir", str(work / "headless"), "--smoke",
+            ]
+            proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace", timeout=240)
+            out = (proc.stdout or "") + "\n" + (proc.stderr or "")
+            assert proc.returncode == 0 and "SHADEVANE_HEADLESS_OK" in out, out[-1500:]
+            assert "SHADEVANE_HEADLESS_READY" in out and "port=9976" in out, out[-1500:]
+            assert not DISCOVERY.exists() or json.loads(DISCOVERY.read_text(encoding="utf-8")).get("pid") != int(
+                [l for l in out.splitlines() if "SHADEVANE_HEADLESS_READY" in l][0].split("pid=")[1].split()[0]
+            ), "launcher left a stale discovery file"
+            # Restore the harness discovery file, then check that --check reaches it.
+            if original_discovery is not None:
+                DISCOVERY.write_bytes(original_discovery)
+            check_proc = subprocess.run(
+                [sys.executable, launcher, "--check"],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+            )
+            assert check_proc.returncode == 0 and "SHADEVANE_HEADLESS_OK" in check_proc.stdout, check_proc.stdout + check_proc.stderr
+            return "launcher --smoke with --file/--output-dir and standalone --check both pass"
+        finally:
+            if original_discovery is not None:
+                DISCOVERY.write_bytes(original_discovery)
+            elif DISCOVERY.exists():
+                DISCOVERY.unlink()
+
+    check("headless bridge launcher starts, checks and cleans up", t_headless_launcher)
+
     # ---- cleanup ----------------------------------------------------------
     mcp.close()
     stop_file.write_text("stop")

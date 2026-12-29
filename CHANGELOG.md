@@ -16,6 +16,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   id with different arguments is rejected. `get_request_status` and `get_request_history` are served
   on the HTTP thread so they work even while Blender's main thread is busy in a long render.
   `get_request_history` entries now include `request_id`.
+- **Headless bridge launcher** — `scripts/headless_bridge.py` (+ `headless_bridge_blender.py`) runs
+  Blender in `--background` as a CI / render-farm worker with `--blender`, `--port`,
+  `--factory-startup`, `--file` and `--output-dir`. It installs the add-on into an isolated profile,
+  writes the same discovery file as the GUI add-on, and supports `--check` (ping a running bridge)
+  and `--smoke` (start, verify, stop). Ctrl+C / SIGTERM shuts Blender down cleanly and removes the
+  discovery file.
 - **Headless launch video generator** — `scripts/make_launch_video.py` builds a 40-second
   `dist/shadevane-launch-video.mp4` + poster entirely with Blender closed: pure-stdlib PNG/WAV
   generators, a Cycles orbit of `demo_scene.blend`, Ken Burns gallery shots, animated title and
@@ -30,10 +36,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   `triplanar_mapping`, `gradient_ramp` or `emissive_mask` recipe and can assign it to objects.
   Socket/node names are resolved across Blender versions, and `get_scene_info(detail="full")`
   now includes `node_group` on `NODES` modifiers.
-- End-to-end suite expanded from 60 to **72** checks (schema exposure, idempotent replay and
+- End-to-end suite expanded from 60 to **73** checks (schema exposure, idempotent replay and
   argument-mismatch rejection, observed `queued -> running -> done` transitions during an in-flight
   call, compact result summary, unknown/missing/invalid id errors, one e2e check per Geometry Nodes
-  preset, and one per material recipe).
+  preset, one per material recipe, and a headless launcher `--smoke` / `--check` smoke test).
 
 ### Changed
 

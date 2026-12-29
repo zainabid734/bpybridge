@@ -46,8 +46,12 @@ The end-to-end suite launches Blender headless with `--factory-startup` and a th
 server over stdio and checks the handshake, all 33 tools, the MCP resources and prompts, Cycles
 renders (single, multi-angle, contact sheet, before/after compare, plus an MP4 turntable), image
 blocks, glb/obj/fbx/stl export + import, `.blend` save, checkpoints (auto-checkpoint, in-session restore, safety-copy undo), request ids / idempotency / status and history,
-scene validation, seeded scatter, procedural materials, atmosphere presets, `run_python` error
-paths, token rejection and malformed HTTP requests. A full run takes well under a minute.
+scene validation, seeded scatter, procedural materials, Geometry Nodes & material recipes,
+atmosphere presets, `run_python` error paths, token rejection, malformed HTTP requests, and a
+headless launcher `--smoke` / `--check` check (73 checks total). A full run takes about a minute.
+
+To run Blender as a persistent headless worker yourself (no GUI), see
+[Headless mode](README.md#headless-mode): `python scripts/headless_bridge.py --blender PATH`.
 
 CI runs the unit/contract suite on Ubuntu and Windows, plus the e2e suite on Ubuntu with Blender
 4.0.2, 4.2.3, 4.5.0 and 5.0.1 and on Windows with Blender 4.0.2 (see

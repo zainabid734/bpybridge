@@ -19,6 +19,7 @@ You keep working in Blender; the agent connects over MCP and everything stays on
 
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
+- [Headless mode](#headless-mode)
 - [FAQ](#faq)
 - [Made with Shadevane](#made-with-shadevane)
 - [How it works](#how-it-works)
@@ -91,6 +92,36 @@ The **Shadevane** sidebar tab shows status, port, request counter, last tool, la
 
 </details>
 
+## Headless mode
+
+You don't need the Blender GUI open. `scripts/headless_bridge.py` launches Blender in
+`--background`, installs the add-on into an isolated profile, optionally opens a `.blend`
+file, starts the bridge and pumps it until you stop it. It writes the same discovery file
+as the GUI add-on, so Codex / Claude / Cursor connect with zero extra configuration.
+
+```bash
+python scripts/headless_bridge.py --blender /path/to/blender
+python scripts/headless_bridge.py --port 9876 --file scene.blend --output-dir renders/
+python scripts/headless_bridge.py --factory-startup --duration 600   # CI / render-farm worker
+python scripts/headless_bridge.py --check                            # probe a running bridge
+python scripts/headless_bridge.py --blender /path/to/blender --smoke # start, verify, stop
+```
+
+| Option | Meaning |
+|---|---|
+| `--blender PATH` | Blender binary (auto-detected, or set `BLENDER_EXE`) |
+| `--port N` | Preferred bridge port (default `9876`, scans upward if busy) |
+| `--factory-startup` / `--no-factory-startup` | Ignore / load the user's startup file (default: ignore) |
+| `--file scene.blend` | Open this `.blend` before starting the bridge |
+| `--output-dir DIR` | Isolated Blender profile + `render_` output prefix (default: temp dir, removed on exit) |
+| `--check` | Send `ping` to the running bridge via the discovery file; exit non-zero on failure |
+| `--smoke` | Start the bridge, verify with `--check`, then stop cleanly |
+| `--duration N` | Auto-stop after N seconds; `--verbose` relays Blender output |
+
+Press Ctrl+C (or send SIGTERM) to stop: the launcher writes a stop file so Blender
+shuts down the bridge cleanly and removes its discovery file. In headless mode use
+`engine="CYCLES"` — EEVEE and `get_viewport_screenshot` require a GUI/OpenGL context.
+
 ## FAQ
 
 ### Is there a tool that connects Blender with Codex or Cursor?
@@ -116,7 +147,7 @@ server that lets Claude, Codex, Cursor and other MCP agents drive a live Blender
 
 ### Does it work with Blender 4.x or 5.x?
 
-Yes — Blender 3.6+ is supported, and CI runs the full 64-check end-to-end suite on **4.0.2, 4.2.3, 4.5.0 and 5.0.1**.
+Yes — Blender 3.6+ is supported, and CI runs the full 73-check end-to-end suite on **4.0.2, 4.2.3, 4.5.0 and 5.0.1** (plus Windows 4.0.2).
 
 ### Does it upload my scene or need internet?
 
@@ -362,6 +393,8 @@ shadevane/
 ├─ mcp_server/shadevane_mcp_server.py      # zero-dependency MCP stdio server + tool schemas
 ├─ claude/                               # skill/, plugin/, generated mcpb/
 ├─ scripts/                              # build_addon · install_addon · install_mcp · build_claude_bundles
+│  ├─ headless_bridge.py                 # headless Blender bridge launcher (--check / --smoke)
+│  ├─ headless_bridge_blender.py         # Blender-side add-on install + bridge pump
 │  ├─ make_launch_video.py               # headless launch film generator (stdlib + Blender VSE)
 │  └─ launch_video_blender.py            # Blender-side orbit render + VSE timeline
 ├─ configs/                              # ready-made MCP config snippets
@@ -374,7 +407,7 @@ shadevane/
 
 ```bash
 python -m unittest discover tests         # 19 Blender-free unit + contract tests
-python tests/e2e_test.py                  # 72 checks against real Blender (headless, isolated profile)
+python tests/e2e_test.py                  # 73 checks against real Blender (headless, isolated profile)
 python examples/demo_scene.py             # build the demo scene in your open Blender session
 python scripts/build_addon.py             # rebuild dist/shadevane-0.6.0.zip
 python scripts/build_claude_bundles.py    # rebuild the Claude .mcpb / skill zip / plugin zip
@@ -385,7 +418,7 @@ tools/list, resources/prompts, error codes, stdio subprocess), `install_mcp.py` 
 (JSON/TOML idempotence, backups, dry-run), bundle contents, and a schema/handler contract test
 that parses `@handler` signatures in `ops.py` and fails if a `TOOLS` entry drifts.
 
-The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 33 tools, MCP resources and prompts (7 each), Cycles render (single and multi-angle image blocks, a labelled contact sheet with one image block), a before/after comparison image, an MP4 turntable with state restoration, keyframe insert/interpolate/delete, glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints (auto-checkpoint, in-session restore, pre-restore safety copy), request ids / idempotency / status & history, scene validation, seeded scatter, procedural materials, Geometry Nodes & material recipes, atmosphere presets, `run_python` error paths, token rejection, and malformed requests.
+The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 33 tools, MCP resources and prompts (7 each), Cycles render (single and multi-angle image blocks, a labelled contact sheet with one image block), a before/after comparison image, an MP4 turntable with state restoration, keyframe insert/interpolate/delete, glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints (auto-checkpoint, in-session restore, pre-restore safety copy), request ids / idempotency / status & history, scene validation, seeded scatter, procedural materials, Geometry Nodes & material recipes, atmosphere presets, `run_python` error paths, token rejection, malformed requests, and the headless bridge launcher (`--smoke`, `--check`).
 
 **Adding a tool** takes three edits: a `@handler("name")` function in `ops.py`, a schema entry in `TOOLS` in `shadevane_mcp_server.py`, and a test step in `tests/e2e_test.py` — the contract test catches any schema/handler drift immediately.
 
@@ -400,7 +433,8 @@ Contributions are welcome — bug reports, fixes, new MCP tools, and docs improv
 - [Issues](https://github.com/zainabid734/shadevane/issues) — use the bug report / feature request templates, or look for `good first issue` labels
 - [Discussions](https://github.com/zainabid734/shadevane/discussions) — questions, ideas, and showing what you built
 
-CI runs the e2e suite on Ubuntu with Blender 4.0.2, 4.2.3, 4.5.0, and 5.0.1.
+CI runs the Blender-free unit/contract tests and the e2e suite on Ubuntu with Blender
+4.0.2, 4.2.3, 4.5.0 and 5.0.1, plus a Windows e2e leg on Blender 4.0.2.
 
 ## License
 
@@ -414,14 +448,14 @@ The bridge itself is done. What comes next deepens the **look → judge → fix*
 
 ### Next — v0.7 "depth & reliability"
 
-- **Request IDs + idempotency** — `request_id` on mutating calls, recorded in `get_request_history`, plus `get_request_status` so a timed-out render is never ambiguous.
-- **Headless bridge launcher** — `scripts/headless_bridge.py` to run Blender in `--background` as a CI or render-farm worker.
-- **Geometry Nodes / material graph presets** — targeted builders (scatter on faces, array along curve, instancing) instead of free-form node editing.
+- **Request IDs + idempotency** — shipped: `request_id` on mutating calls, recorded in `get_request_history`, plus `get_request_status`.
+- **Headless bridge launcher** — shipped: `scripts/headless_bridge.py` runs Blender in `--background` as a CI or render-farm worker.
+- **Geometry Nodes / material graph presets** — shipped: `add_geo_nodes` and `edit_material_nodes`.
 - **Game-dev helpers** — `optimize_mesh` (triangle budget / LODs), collision meshes, UV packing.
 
 ### Then — v0.8 "trust & distribution"
 
-- **Tests that don't need Blender** — pure-Python unit tests for the MCP protocol, `install_mcp.py` config edits, bundle contents, and a schema ↔ handler contract check; add a Windows headless CI leg.
+- **Tests that don't need Blender** — shipped: pure-Python unit + schema/handler contract tests, plus a Windows headless CI leg.
 - **Discovery** — official MCP registry (`server.json`), awesome-MCP lists, a "why Shadevane" comparison section, and a before/after GIF of the loop.
 - **Security polish** — `Host` header validation and `Origin` checks to close the DNS-rebinding gap.
 
