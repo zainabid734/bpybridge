@@ -701,6 +701,135 @@ def op_modify_object(
     return _object_summary(ob)
 
 
+# ---------------------------------------------------------------------------
+# Animation (0.6.0)
+# ---------------------------------------------------------------------------
+
+_KEYFRAME_CHANNELS = {
+    "location": "location", "loc": "location",
+    "rotation": "rotation_euler", "rotation_euler": "rotation_euler", "rot": "rotation_euler",
+    "scale": "scale",
+}
+_KEYFRAME_INTERPOLATION = ("BEZIER", "LINEAR", "CONSTANT")
+
+
+def _object_fcurves(ob):
+    """Every F-curve animating ``ob``, across legacy and layered (Blender 4.4+) actions."""
+    anim = getattr(ob, "animation_data", None)
+    action = getattr(anim, "action", None) if anim is not None else None
+    if action is None:
+        return []
+    try:
+        curves = list(action.fcurves)
+    except Exception:  # noqa: BLE001
+        curves = []
+    if not curves:  # 4.4+: curves live in a layer -> strip -> channelbag
+        for layer in getattr(action, "layers", []):
+            for strip in getattr(layer, "strips", []):
+                for bag in getattr(strip, "channelbags", []):
+                    try:
+                        curves.extend(bag.fcurves)
+                    except Exception:  # noqa: BLE001
+                        pass
+    return curves
+
+
+def _channel_keyframes(ob, path):
+    frames = []
+    for fc in _object_fcurves(ob):
+        if fc.data_path == path:
+            frames.extend(int(round(kp.co.x)) for kp in fc.keyframe_points)
+    return sorted(set(frames))
+
+
+def _set_keyframe_interpolation(ob, path, frame, interpolation):
+    for fc in _object_fcurves(ob):
+        if fc.data_path != path:
+            continue
+        for kp in fc.keyframe_points:
+            if abs(kp.co.x - float(frame)) < 1e-6:
+                kp.interpolation = interpolation
+        fc.update()
+
+
+@handler("keyframe_object")
+def op_keyframe_object(
+    name, frame, value=None, channel="location", interpolation="BEZIER", delete=False,
+):
+    """Insert (or delete) a keyframe on an object's location, rotation_euler or scale."""
+    ob = _get_object(name)
+    ch = str(channel).lower().strip()
+    if ch not in _KEYFRAME_CHANNELS:
+        raise OpError(f"Unknown channel '{channel}'. Choose from: location, rotation_euler, scale.")
+    path = _KEYFRAME_CHANNELS[ch]
+    interp = str(interpolation).upper().strip()
+    if interp not in _KEYFRAME_INTERPOLATION:
+        raise OpError(
+            f"Unknown interpolation '{interpolation}'. Choose from: {', '.join(_KEYFRAME_INTERPOLATION)}."
+        )
+    try:
+        fr = int(frame)
+    except (TypeError, ValueError):
+        raise OpError(f"'frame' must be an integer, got: {frame!r}")
+
+    if delete:
+        removed = 0
+        for fc in _object_fcurves(ob):
+            if fc.data_path != path:
+                continue
+            for kp in list(fc.keyframe_points):
+                if abs(kp.co.x - float(fr)) < 1e-6:
+                    fc.keyframe_points.remove(kp)
+                    removed += 1
+            fc.update()
+        if not removed:
+            existing = _channel_keyframes(ob, path)
+            hint = f" Existing {path} keyframes: {existing}." if existing else f" No {path} keyframes on '{ob.name}'."
+            raise OpError(f"No {path} keyframe at frame {fr} on '{ob.name}'.{hint}")
+        _update_view()
+        return {
+            "object": ob.name,
+            "channel": path,
+            "deleted_frame": fr,
+            "keyframes": _channel_keyframes(ob, path),
+        }
+
+    if value is None:
+        raise OpError("'value' is required to insert a keyframe (pass delete=true to remove one).")
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        scalar = float(value)
+        if path == "scale":
+            vec = [scalar, scalar, scalar]
+        elif path == "rotation_euler":
+            vec = [0.0, 0.0, math.radians(scalar)]  # single number = rotation about Z, in degrees
+        else:
+            raise OpError("'value' for location must be [x, y, z].")
+    else:
+        vec = _vec3(value, "value")
+        if path == "rotation_euler":
+            vec = [math.radians(a) for a in vec]
+    setattr(ob, path, vec)
+    try:
+        inserted = ob.keyframe_insert(data_path=path, frame=fr)
+    except RuntimeError as exc:
+        raise OpError(f"Could not insert a keyframe on '{ob.name}': {exc}")
+    if inserted is False:
+        raise OpError(f"Blender refused to keyframe {path} on '{ob.name}'.")
+    _set_keyframe_interpolation(ob, path, fr, interp)
+    _update_view()
+    out = {
+        "object": ob.name,
+        "channel": path,
+        "frame": fr,
+        "value": _r(vec),  # the keyed value; the live property re-evaluates at the current frame
+        "interpolation": interp,
+        "keyframes": _channel_keyframes(ob, path),
+    }
+    if path == "rotation_euler":
+        out["value_deg"] = [round(math.degrees(a), 2) for a in vec]
+    return out
+
+
 @handler("delete_objects")
 def op_delete_objects(names, include_children=False):
     """Delete objects by name."""
@@ -996,11 +1125,20 @@ def op_set_render_settings(
     return _render_settings(scene)
 
 
+def _get_attr_safe(obj, name, default=None):
+    """Read an RNA property that may not exist (or may raise) on every Blender version."""
+    try:
+        return getattr(obj, name, default)
+    except Exception:  # noqa: BLE001
+        return default
+
+
 def _snapshot_render_state(scene):
-    """Capture the render/frame/output settings op_render_image may temporarily override."""
+    """Capture the render/frame/output settings the render tools may temporarily override."""
     r = scene.render
     cycles = getattr(scene, "cycles", None)
     eevee = getattr(scene, "eevee", None)
+    ffmpeg = getattr(r, "ffmpeg", None)
     return {
         "engine": r.engine,
         "resolution_x": r.resolution_x,
@@ -1009,16 +1147,25 @@ def _snapshot_render_state(scene):
         "film_transparent": r.film_transparent,
         "camera": scene.camera,
         "frame_current": scene.frame_current,
+        "frame_start": scene.frame_start,
+        "frame_end": scene.frame_end,
+        "fps": r.fps,
+        "fps_base": r.fps_base,
+        "use_file_extension": r.use_file_extension,
         "filepath": r.filepath,
         "file_format": r.image_settings.file_format,
-        "quality": getattr(r.image_settings, "quality", 92),
+        "quality": _get_attr_safe(r.image_settings, "quality", 92),
         "cycles_samples": getattr(cycles, "samples", None) if cycles is not None else None,
         "eevee_samples": getattr(eevee, "taa_render_samples", None) if eevee is not None else None,
+        "ffmpeg": {
+            key: _get_attr_safe(ffmpeg, key)
+            for key in ("format", "codec", "constant_rate_factor", "ffmpeg_preset", "audio_codec")
+        } if ffmpeg is not None else None,
     }
 
 
 def _restore_render_state(scene, saved):
-    """Undo the temporary overrides applied by op_render_image (best effort, per field)."""
+    """Undo the temporary overrides applied by the render tools (best effort, per field)."""
     r = scene.render
     r.engine = saved["engine"]
     r.resolution_x = saved["resolution_x"]
@@ -1026,7 +1173,12 @@ def _restore_render_state(scene, saved):
     r.resolution_percentage = saved["resolution_percentage"]
     r.film_transparent = saved["film_transparent"]
     scene.camera = saved["camera"]
+    scene.frame_start = saved["frame_start"]
+    scene.frame_end = saved["frame_end"]
     scene.frame_set(saved["frame_current"])
+    r.fps = saved["fps"]
+    r.fps_base = saved["fps_base"]
+    r.use_file_extension = saved["use_file_extension"]
     r.filepath = saved["filepath"]
     r.image_settings.file_format = saved["file_format"]
     try:
@@ -1039,6 +1191,17 @@ def _restore_render_state(scene, saved):
     eevee = getattr(scene, "eevee", None)
     if eevee is not None and saved["eevee_samples"] is not None and hasattr(eevee, "taa_render_samples"):
         eevee.taa_render_samples = saved["eevee_samples"]
+    ffmpeg = getattr(r, "ffmpeg", None)
+    if ffmpeg is not None and saved.get("ffmpeg"):
+        # Restore the container first, then the settings that depend on it.
+        for key in ("format", "codec", "constant_rate_factor", "ffmpeg_preset", "audio_codec"):
+            value = saved["ffmpeg"].get(key)
+            if value is None:
+                continue
+            try:
+                setattr(ffmpeg, key, value)
+            except (AttributeError, TypeError, ValueError):
+                pass
 
 
 @handler("render_image")
@@ -1426,6 +1589,214 @@ def op_render_multiview(
         "count": len(rendered),
         "camera_restored": True,
     }
+
+
+_VIDEO_EXTENSIONS = (".mp4", ".mkv", ".mov", ".webm", ".avi")
+
+
+def _find_video_output(path):
+    """Return the video file Blender wrote for an FFmpeg animation render."""
+    if os.path.isfile(path) and os.path.getsize(path) > 0:
+        return path
+    stem = os.path.splitext(path)[0]
+    for ext in _VIDEO_EXTENSIONS:
+        cand = stem + ext
+        if os.path.isfile(cand) and os.path.getsize(cand) > 0:
+            return cand
+    parent = os.path.dirname(path) or "."
+    base = os.path.basename(stem)
+    try:
+        matches = [
+            os.path.join(parent, entry) for entry in os.listdir(parent)
+            if entry.startswith(base) and os.path.splitext(entry)[1].lower() in _VIDEO_EXTENSIONS
+        ]
+    except OSError:
+        matches = []
+    if matches:
+        matches.sort(key=os.path.getmtime, reverse=True)
+        return matches[0]
+    return None
+
+
+@handler("render_turntable")
+def op_render_turntable(
+    frames=24, fps=24, angle=360.0, elevation=20.0, target=None, distance=None,
+    filepath=None, name_prefix="turntable", resolution_x=640, resolution_y=400,
+    samples=24, engine=None, return_base64=False,
+):
+    """Render an orbiting camera move around the subject and encode it as an MP4 video.
+
+    Uses Blender's built-in FFmpeg output (no external tools). A temporary orbit rig
+    (pivot empty + camera) is created, keyframed linearly for a seamless loop, and removed
+    afterwards; the original camera and render settings are restored before returning.
+    """
+    scene = _scene()
+    r = scene.render
+    try:
+        total = int(frames)
+        fps_int = int(fps)
+    except (TypeError, ValueError):
+        raise OpError("'frames' and 'fps' must be integers.")
+    if not 1 <= total <= 1000:
+        raise OpError("'frames' must be between 1 and 1000.")
+    if not 1 <= fps_int <= 120:
+        raise OpError("'fps' must be between 1 and 120.")
+    try:
+        angle_deg = float(angle)
+        elevation_deg = float(elevation)
+    except (TypeError, ValueError):
+        raise OpError("'angle' and 'elevation' must be numbers.")
+    if not math.isfinite(angle_deg) or abs(angle_deg) < 1e-6:
+        raise OpError("'angle' must be a non-zero number of degrees (use 360 for a full loop).")
+    if not math.isfinite(elevation_deg) or not -89.0 <= elevation_deg <= 89.0:
+        raise OpError("'elevation' must be between -89 and 89 degrees.")
+
+    bounds = _visible_bounds()
+    if target is not None:
+        if not isinstance(target, (list, tuple)) or len(target) != 3:
+            raise OpError("'target' must be [x, y, z].")
+        aim = Vector(float(v) for v in target)
+    elif bounds is not None:
+        aim = (bounds[0] + bounds[1]) * 0.5
+    else:
+        aim = Vector((0.0, 0.0, 0.0))
+    if distance is None:
+        diag = (bounds[1] - bounds[0]).length if bounds is not None else 2.0
+        dist = max(2.0, diag * 1.4)
+    else:
+        dist = float(distance)
+        if dist <= 0:
+            raise OpError("'distance' must be positive.")
+
+    # Output path: always an .mp4 (Blender appends the container extension).
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    base = _resolve_path(filepath, os.path.join(_output_dir(), f"{name_prefix}_{stamp}.mp4"))
+    if os.path.isdir(base):
+        out_dir = base
+        out_path = os.path.join(out_dir, f"{name_prefix}_{stamp}.mp4")
+    else:
+        out_dir = os.path.dirname(base) or _output_dir()
+        out_path = os.path.splitext(base)[0] + ".mp4"
+    os.makedirs(out_dir, exist_ok=True)
+
+    elev = math.radians(elevation_deg)
+    horizontal = dist * math.cos(elev)
+    height = dist * math.sin(elev)
+
+    saved = _snapshot_render_state(scene)
+    pivot = cam = cam_data = None
+    try:
+        if engine is not None:
+            op_set_render_settings(engine=engine)
+        r.resolution_x = max(1, int(resolution_x))
+        r.resolution_y = max(1, int(resolution_y))
+        if r.engine == "CYCLES":
+            scene.cycles.samples = max(1, int(samples))
+        else:
+            eevee = getattr(scene, "eevee", None)
+            if eevee is not None and hasattr(eevee, "taa_render_samples"):
+                eevee.taa_render_samples = max(1, int(samples))
+        r.fps = fps_int
+        r.fps_base = 1.0
+        r.film_transparent = False  # video has no alpha channel
+        scene.frame_start = 1
+        scene.frame_end = total
+
+        # Orbit rig: pivot at the target rotates; the camera is parented at a fixed offset
+        # and aimed at the pivot, so one linear Z rotation sweeps the whole camera arc.
+        pivot = bpy.data.objects.new("ShadevaneTurntablePivot", None)
+        scene.collection.objects.link(pivot)
+        pivot.location = aim
+        pivot.rotation_euler = (0.0, 0.0, 0.0)
+        pivot.keyframe_insert(data_path="rotation_euler", frame=1)
+        pivot.rotation_euler = (0.0, 0.0, math.radians(angle_deg))
+        pivot.keyframe_insert(data_path="rotation_euler", frame=total + 1)
+        _set_keyframe_interpolation(pivot, "rotation_euler", 1, "LINEAR")
+        _set_keyframe_interpolation(pivot, "rotation_euler", total + 1, "LINEAR")
+
+        cam_data = bpy.data.cameras.new("ShadevaneTurntableCam")
+        cam_data.lens = 45
+        cam = bpy.data.objects.new("ShadevaneTurntableCam", cam_data)
+        scene.collection.objects.link(cam)
+        cam.parent = pivot
+        cam.location = (horizontal, 0.0, height)
+        cam.rotation_euler = (Vector((0.0, 0.0, 0.0)) - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
+        scene.camera = cam
+        scene.frame_set(1)
+
+        # Encode with Blender's built-in FFmpeg (MPEG-4 / H.264).
+        # Assign the full .mp4 path: a bare stem makes Blender append a "0001-0024" frame suffix.
+        r.filepath = out_path
+        r.use_file_extension = True
+        r.image_settings.file_format = "FFMPEG"
+        ffmpeg = getattr(r, "ffmpeg", None)
+        if ffmpeg is not None:
+            for key, value in (
+                ("format", "MPEG4"), ("codec", "H264"),
+                ("constant_rate_factor", "HIGH"), ("audio_codec", "NONE"),
+            ):
+                try:
+                    setattr(ffmpeg, key, value)
+                except (AttributeError, TypeError, ValueError):
+                    pass
+
+        started = time.time()
+        result = bpy.ops.render.render(animation=True)
+        elapsed = time.time() - started
+        if "FINISHED" not in result:
+            raise OpError(f"Turntable render did not finish (operator result: {sorted(result)}).")
+        written = _find_video_output(out_path)
+        if not written:
+            raise OpError(f"Turntable render finished but no video file was written near '{out_path}'.")
+        pct = int(r.resolution_percentage)
+        out = {
+            "filepath": written,
+            "frames": total,
+            "fps": fps_int,
+            "duration_s": round(total / float(fps_int), 2),
+            "angle_deg": round(angle_deg, 2),
+            "elevation_deg": round(elevation_deg, 2),
+            "width": int(r.resolution_x * pct / 100),
+            "height": int(r.resolution_y * pct / 100),
+            "engine": r.engine,
+            "samples": _render_settings(scene).get("samples"),
+            "target": _r(aim),
+            "distance": round(dist, 4),
+            "render_time_s": round(elapsed, 2),
+            "size_bytes": os.path.getsize(written),
+            "camera_restored": True,
+        }
+        if return_base64:
+            mid = max(1, (total + 1) // 2)
+            poster_path = os.path.join(
+                out_dir, f"{os.path.splitext(os.path.basename(written))[0]}_poster.png"
+            )
+            poster = op_render_image(filepath=poster_path, frame=mid, return_base64=True)
+            b64 = poster.pop("base64", None)
+            out["poster"] = poster
+            if b64:
+                out["base64"] = b64
+        return out
+    finally:
+        try:
+            if cam is not None:
+                bpy.data.objects.remove(cam, do_unlink=True)
+            if pivot is not None:
+                anim = getattr(pivot, "animation_data", None)
+                action = getattr(anim, "action", None) if anim is not None else None
+                bpy.data.objects.remove(pivot, do_unlink=True)
+                if action is not None and action.users == 0:
+                    try:
+                        bpy.data.actions.remove(action)
+                    except Exception:  # noqa: BLE001
+                        pass
+            if cam_data is not None:
+                bpy.data.cameras.remove(cam_data, do_unlink=True)
+        finally:
+            try:
+                _restore_render_state(scene, saved)
+            except Exception:  # noqa: BLE001 - never mask the render result with a restore hiccup
+                pass
 
 
 @handler("create_checkpoint")

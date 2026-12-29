@@ -37,7 +37,7 @@ python tests/e2e_test.py --blender "/path/to/blender"
 
 The end-to-end suite launches Blender headless with `--factory-startup` and a throw-away
 `BLENDER_USER_SCRIPTS` folder, so your real Blender setup is never touched. It then drives the MCP
-server over stdio and checks the handshake, all 26 tools, Cycles renders (single and multi-angle),
+server over stdio and checks the handshake, all 28 tools, Cycles renders (single and multi-angle, plus an MP4 turntable),
 image blocks, glb/obj/fbx/stl export + import, `.blend` save, checkpoints and request history,
 scene validation, seeded scatter, procedural materials, atmosphere presets, `run_python` error
 paths, token rejection and malformed HTTP requests. A full run takes well under a minute.

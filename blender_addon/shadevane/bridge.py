@@ -71,7 +71,7 @@ _state = _State()
 _jobs = queue.Queue()
 _READ_ONLY_METHODS = frozenset({
     "ping", "get_scene_info", "get_viewport_screenshot", "list_checkpoints",
-    "get_request_history", "render_multiview", "validate_scene",
+    "get_request_history", "render_multiview", "render_turntable", "validate_scene",
 })
 
 

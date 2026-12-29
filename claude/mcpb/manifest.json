@@ -98,6 +98,14 @@
       "description": "Render the current scene from several angles in one call for visual inspection (default: three_quarter, front, top)."
     },
     {
+      "name": "render_turntable",
+      "description": "Render a turntable orbit around the subject and encode an MP4 video using Blender's built-in FFmpeg output (no external tools needed)."
+    },
+    {
+      "name": "keyframe_object",
+      "description": "Insert or delete a keyframe on an object's location, rotation_euler (degrees) or scale at a given frame, with BEZIER / LINEAR / CONSTANT interpolation."
+    },
+    {
       "name": "create_checkpoint",
       "description": "Save a .blend snapshot copy of the current scene without changing the open file."
     },

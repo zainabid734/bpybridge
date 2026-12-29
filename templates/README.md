@@ -9,13 +9,13 @@ Ready-to-use resources so AI agents drive Shadevane reliably instead of improvis
 | [`prompts/low-poly-asset.md`](prompts/low-poly-asset.md) | Stylised low-poly asset + GLB export for games |
 | [`prompts/edit-existing-scene.md`](prompts/edit-existing-scene.md) | Safely modifying the user's open `.blend` |
 | [`prompts/material-lighting-study.md`](prompts/material-lighting-study.md) | Comparing material / lighting looks side by side |
-| [`prompts/turntable-animation.md`](prompts/turntable-animation.md) | Rotating showcase animation via `run_python` |
+| [`prompts/turntable-animation.md`](prompts/turntable-animation.md) | Keyframed orbit + MP4 turntable via `keyframe_object` / `render_turntable` |
 | [`prompts/export-deliverable.md`](prompts/export-deliverable.md) | Clean-up + save `.blend` + export in multiple formats |
 | [`prompts/environment-scene.md`](prompts/environment-scene.md) | Full environment: plan → approval → checkpoint → layered build → multi-angle visual inspection |
 
 Deeper technical details live in [`../references/`](../references/):
 
-- [`tool-cookbook.md`](../references/tool-cookbook.md) — exact JSON arguments for all 26 tools
+- [`tool-cookbook.md`](../references/tool-cookbook.md) — exact JSON arguments for all 28 tools
 - [`advanced-tools.md`](../references/advanced-tools.md) — validation, scatter, procedural materials, atmosphere presets
 - [`visual-inspection.md`](../references/visual-inspection.md) — multi-angle feedback loop and defect checklist
 - [`environment-composition.md`](../references/environment-composition.md) — spatial planning, layering and scale anchors

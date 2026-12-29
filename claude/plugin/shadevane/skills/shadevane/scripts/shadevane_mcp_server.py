@@ -540,6 +540,57 @@ TOOLS = [
         "timeout": 600,
     },
     {
+        "name": "render_turntable",
+        "description": (
+            "Render a turntable orbit around the subject and encode an MP4 video using Blender's "
+            "built-in FFmpeg output (no external tools needed). Creates a temporary orbit rig, renders "
+            "`frames` frames at `fps` (linear, seamless loop for a 360 degree angle), then removes the "
+            "rig and restores the original camera and render settings. Set include_image=true to also "
+            "receive a mid-orbit poster still as an image block."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "frames": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Number of frames in the loop (default 24)."},
+                "fps": {"type": "integer", "minimum": 1, "maximum": 120, "description": "Frames per second (default 24)."},
+                "angle": {"type": "number", "description": "Total orbit angle in degrees (default 360 for a seamless loop)."},
+                "elevation": {"type": "number", "minimum": -89, "maximum": 89, "description": "Camera elevation above the target in degrees (default 20)."},
+                "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "World point [x, y, z] to orbit around; defaults to the bounding-box centre of visible meshes."},
+                "distance": {"type": "number", "minimum": 0.1, "description": "Orbit radius in metres; defaults to ~1.4x the scene diagonal."},
+                "filepath": {"type": "string", "description": "Output .mp4 path (relative paths go to the bridge output folder); default is a timestamped MP4 there."},
+                "name_prefix": {"type": "string", "description": "Filename prefix when 'filepath' is omitted (default 'turntable_<timestamp>')."},
+                "resolution_x": {"type": "integer", "minimum": 1, "description": "Video width in pixels (default 640)."},
+                "resolution_y": {"type": "integer", "minimum": 1, "description": "Video height in pixels (default 400)."},
+                "samples": {"type": "integer", "minimum": 1, "description": "Render samples per frame (default 24)."},
+                "engine": {"type": "string", "description": "'CYCLES', 'EEVEE' or 'WORKBENCH'."},
+                "include_image": {"type": "boolean", "description": "Also return a mid-orbit poster still as an image block (default false)."},
+                "timeout": {"type": "number", "description": "Seconds to wait for the animation render (default 900)."},
+            },
+        },
+        "timeout": 900,
+    },
+    {
+        "name": "keyframe_object",
+        "description": (
+            "Insert or delete a keyframe on an object's location, rotation_euler (degrees) or scale at a "
+            "given frame, with BEZIER / LINEAR / CONSTANT interpolation. Combine with "
+            "set_render_settings(frame_start/frame_end/fps) and render_image(frame=...) or "
+            "render_turntable to preview animation."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["name", "frame"],
+            "properties": {
+                "name": {"type": "string", "description": "Object name."},
+                "frame": {"type": "integer", "description": "Frame number for the keyframe."},
+                "channel": {"type": "string", "enum": ["location", "rotation_euler", "scale"], "description": "Property to keyframe (default 'location')."},
+                "value": {"description": "Value to keyframe: [x, y, z] (rotation in degrees). A single number works for scale (uniform) and rotation_euler (rotation about Z, degrees). Not needed when delete=true."},
+                "interpolation": {"type": "string", "enum": ["BEZIER", "LINEAR", "CONSTANT"], "description": "Interpolation from this keyframe to the next (default 'BEZIER')."},
+                "delete": {"type": "boolean", "description": "Delete the keyframe at 'frame' instead of inserting (default false)."},
+            },
+        },
+    },
+    {
         "name": "create_checkpoint",
         "description": (
             "Save a .blend snapshot copy of the current scene without changing the open file. "
@@ -685,8 +736,9 @@ INSTRUCTIONS = (
     "You control a live Blender session through these tools. Start with get_scene_info to see what exists. "
     "Prefer the high-level tools (create_primitive, modify_object, add_modifier, create_material, "
     "build_material, assign_material, scatter_objects, create_camera, add_light, set_render_settings, "
-    "set_atmosphere, render_image, render_multiview) and use run_python for anything custom "
-    "(procedural meshes with bmesh, geometry nodes, animation, drivers, ...). "
+    "set_atmosphere, render_image, render_multiview, render_turntable, keyframe_object) and use "
+    "run_python for anything custom "
+    "(procedural meshes with bmesh, geometry nodes, drivers, ...). "
     "For complex builds: create_checkpoint before big edits, validate_scene to catch floating/clipping "
     "geometry, render_multiview(include_image=true) to inspect several angles, then fix what you see. "
     "Units are metres, rotations are in degrees, colours are hex strings like '#ff8800' or linear RGB lists. "
@@ -737,7 +789,7 @@ def handle_tool_call(params):
         return _tool_error("Tool 'arguments' must be an object.")
     args = dict(args)
     timeout = args.pop("timeout", None) or spec.get("timeout") or DEFAULT_TIMEOUT
-    if name in ("render_image", "render_multiview"):
+    if name in ("render_image", "render_multiview", "render_turntable"):
         include_image = bool(args.pop("include_image", False))
         if include_image:
             args["return_base64"] = True

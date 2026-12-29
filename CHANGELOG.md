@@ -6,10 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- **`render_turntable`** — renders an orbiting camera move around the visible meshes (or a `target`)
+  and encodes an MP4 with Blender's built-in FFmpeg output (no external tools): `frames`, `fps`,
+  `angle` (360° = seamless loop), `elevation`, `target`, `distance`, resolution, samples and engine
+  overrides. Uses a temporary pivot + aimed-camera rig with linear keyframes, then removes the rig
+  and restores the camera, frame range, fps, resolution, samples, engine and output format.
+  `include_image=true` also returns a mid-orbit poster still as an image block.
+- **`keyframe_object`** — inserts or deletes a keyframe on an object's `location`, `rotation_euler`
+  (degrees; a single number rotates about Z) or `scale` (a single number is uniform) at any frame,
+  with `BEZIER` / `LINEAR` / `CONSTANT` interpolation; handles both legacy and layered (4.4+) actions.
+- End-to-end suite expanded from 48 to **52** checks (keyframe insert/interpolate/delete, turntable
+  MP4 output with the exact requested filename, scene-state restoration, parameter validation).
+- `render_turntable` is treated as read-only in `get_request_history` (like `render_multiview`).
+
 ### Changed
 
-- README roadmap rewritten into a prioritised plan (v0.6 showcase tools, reliability, trust &
-  distribution, later / not planned).
+- Docs, skill, prompt templates and the landing page updated for **28 tools**; the turntable prompt
+  template now uses `render_turntable` / `keyframe_object` instead of raw `run_python` keyframes.
+- README roadmap: `render_turntable` + `keyframe_object` shipped; README roadmap rewritten into a
+  prioritised plan (v0.6 showcase tools, reliability, trust & distribution, later / not planned).
 
 ### Fixed
 

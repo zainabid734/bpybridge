@@ -1,6 +1,6 @@
 # Tool cookbook
 
-Exact call shapes for all 26 `shadevane` MCP tools. Use these when you want a reliable starting
+Exact call shapes for all 28 `shadevane` MCP tools. Use these when you want a reliable starting
 point instead of guessing parameter names. In Claude/Codex the tools are called directly; with the
 CLI fallback the same JSON goes into `python scripts/shadevane_cli.py call <tool> '<json>'`.
 
@@ -127,6 +127,34 @@ Other knobs: `alpha`, `sheen`, `specular`. Then assign:
 
 The temporary inspection camera is deleted and the original camera + render settings are restored.
 See [`visual-inspection.md`](visual-inspection.md) for the defect → fix loop.
+
+```json
+// render_turntable — orbit the subject and encode an MP4 with Blender's built-in FFmpeg (no ffmpeg CLI)
+{"frames": 36, "fps": 24, "angle": 360, "elevation": 20, "resolution_x": 960, "resolution_y": 600,
+ "samples": 48, "include_image": true, "filepath": "C:/tmp/turntable.mp4", "timeout": 900}
+// optional: "target": [0, 0, 1], "distance": 6, "engine": "CYCLES"
+// frame N+1 == frame 1, so 360° gives a seamless loop; include_image adds a mid-orbit poster still
+```
+
+`render_turntable` creates a temporary orbit rig, renders frames `1..frames` at `fps` (linear
+interpolation), removes the rig and restores the camera, frame range, fps, resolution, samples, engine
+and output format. The requested `.mp4` path is used verbatim.
+
+### Animation
+
+```json
+// keyframe_object — location / rotation_euler (degrees) / scale at a frame
+{"name": "Hero", "frame": 1, "channel": "location", "value": [0, 0, 0], "interpolation": "LINEAR"}
+{"name": "Hero", "frame": 48, "channel": "location", "value": [0, 0, 2]}
+{"name": "Hero", "frame": 1, "channel": "rotation_euler", "value": 0}
+{"name": "Hero", "frame": 48, "channel": "rotation_euler", "value": 180}   // single number = Z rotation
+{"name": "Hero", "frame": 1, "channel": "scale", "value": 1.5}             // single number = uniform
+{"name": "Hero", "frame": 48, "channel": "rotation_euler", "delete": true}
+```
+
+`keyframes` in the reply lists every keyed frame for that channel. Set the range with
+`set_render_settings(frame_start=1, frame_end=48, fps=24)`, preview any frame with
+`render_image(frame=24)`, or render the whole move with `render_turntable`.
 
 ## 6. Deliverables
 

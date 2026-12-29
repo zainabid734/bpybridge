@@ -97,9 +97,10 @@ The **Shadevane** sidebar tab shows status, port, request counter, last tool, la
 
 **Yes — Shadevane.** It is an open-source MCP bridge that connects a live Blender window to
 **Codex**, **Cursor**, **Claude Desktop**, **Claude Code**, **Antigravity** and any other MCP client.
-It exposes 26 tools (scene inspection, primitives, procedural materials, scattering, modifiers,
-cameras/lights, atmosphere presets, single and multi-angle rendering with inline images, viewport
-screenshots, scene validation, checkpoints & request history, export/import, save, `run_python`)
+It exposes 28 tools (scene inspection, primitives, procedural materials, scattering, modifiers,
+cameras/lights, atmosphere presets, single and multi-angle rendering with inline images, turntable
+MP4 renders, keyframes, viewport screenshots, scene validation, checkpoints & request history,
+export/import, save, `run_python`)
 over a localhost-only JSON-RPC bridge with a per-session token.
 
 To connect Codex or Cursor:
@@ -115,7 +116,7 @@ server that lets Claude, Codex, Cursor and other MCP agents drive a live Blender
 
 ### Does it work with Blender 4.x or 5.x?
 
-Yes — Blender 3.6+ is supported, and CI runs the full 48-check end-to-end suite on **4.0.2, 4.2.3, 4.5.0 and 5.0.1**.
+Yes — Blender 3.6+ is supported, and CI runs the full 52-check end-to-end suite on **4.0.2, 4.2.3, 4.5.0 and 5.0.1**.
 
 ### Does it upload my scene or need internet?
 
@@ -195,7 +196,7 @@ Prefer a single installable package instead of editing MCP config? All three are
 
 | Format | File | Best for |
 |---|---|---|
-| **Desktop extension (`.mcpb`)** | [`shadevane.mcpb`](dist/shadevane.mcpb) | Claude Desktop — 26 native tools on every chat |
+| **Desktop extension (`.mcpb`)** | [`shadevane.mcpb`](dist/shadevane.mcpb) | Claude Desktop — 28 native tools on every chat |
 | **Claude Code plugin** | [`shadevane-claude-code-plugin.zip`](dist/shadevane-claude-code-plugin.zip) · [`claude/plugin/`](claude/plugin/) | Claude Code (including the Code tab in Desktop) |
 | **Skill zip** | [`shadevane-skill.zip`](dist/shadevane-skill.zip) | Uploading a skill zip to Claude Desktop / Claude Code |
 
@@ -226,7 +227,7 @@ Sources: `claude/skill/shadevane/` (shared skill + CLI), `claude/plugin/` (marke
 
 ## Tools
 
-26 tools are exposed to the agent:
+28 tools are exposed to the agent:
 
 | Tool | What it does |
 |---|---|
@@ -243,6 +244,8 @@ Sources: `claude/skill/shadevane/` (shared skill + CLI), `claude/plugin/` (marke
 | `set_render_settings` | Engine (CYCLES / EEVEE / WORKBENCH), resolution, samples, film transparency, frames, camera, world, output format |
 | `render_image` | Render a still; `include_image=true` returns the picture to the model |
 | `render_multiview` | Render several angles (3/4, front, back, left, right, top, bottom) in one call with inline images; auto-frames the scene and restores the camera |
+| `render_turntable` | Orbit the subject and encode an MP4 via Blender's built-in FFmpeg (linear, seamless 360° loop); restores the camera and settings; optional poster still image block |
+| `keyframe_object` | Insert or delete keyframes on location, rotation (degrees) or scale at any frame, with BEZIER / LINEAR / CONSTANT interpolation |
 | `get_viewport_screenshot` | PNG of the 3D Viewport as the user sees it (GUI mode); downscales to `max_size` |
 | `create_checkpoint` | Save a `.blend` snapshot **copy** before risky edits — the open scene is unchanged |
 | `list_checkpoints` | List checkpoints created in this bridge session (up to 50) with existence and size |
@@ -261,7 +264,7 @@ Sources: `claude/skill/shadevane/` (shared skill + CLI), `claude/plugin/` (marke
 
 ## Prompt templates & agent references
 
-Shadevane ships **templates and references** that help agents use all 26 tools correctly and
+Shadevane ships **templates and references** that help agents use all 28 tools correctly and
 safely — plan before big builds, inspect visually from multiple angles, and checkpoint before
 risky edits:
 
@@ -269,7 +272,7 @@ risky edits:
 |---|---|
 | [`templates/AGENTS.md`](templates/AGENTS.md) | Drop-in rules file for Codex (`AGENTS.md`), Claude Code (`CLAUDE.md`), Cursor (`.cursorrules`), etc. |
 | [`templates/prompts/`](templates/prompts/) | 7 copy-paste task prompts: product shot, low-poly asset, safe scene edit, material/lighting study, turntable animation, export deliverable, **complete environment** |
-| [`references/tool-cookbook.md`](references/tool-cookbook.md) | Exact JSON arguments for all 26 tools |
+| [`references/tool-cookbook.md`](references/tool-cookbook.md) | Exact JSON arguments for all 28 tools |
 | [`references/advanced-tools.md`](references/advanced-tools.md) | Presets and recipes for validation, scatter, procedural materials and atmosphere |
 | [`references/visual-inspection.md`](references/visual-inspection.md) | Multi-angle feedback loop: cheap preview → LOOK → list defects → fix → re-preview |
 | [`references/environment-composition.md`](references/environment-composition.md) | Spatial planning, scale anchors, layered builds for rooms / streets / landscapes |
@@ -341,13 +344,13 @@ shadevane/
 ```
 
 ```bash
-python tests/e2e_test.py                  # 48 checks against real Blender (headless, isolated profile)
+python tests/e2e_test.py                  # 52 checks against real Blender (headless, isolated profile)
 python examples/demo_scene.py             # build the demo scene in your open Blender session
 python scripts/build_addon.py             # rebuild dist/shadevane-0.5.0.zip
 python scripts/build_claude_bundles.py    # rebuild the Claude .mcpb / skill zip / plugin zip
 ```
 
-The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 26 tools, Cycles render (single and multi-angle image blocks), glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints & request history, scene validation, seeded scatter, procedural materials, atmosphere presets, `run_python` error paths, token rejection, and malformed requests.
+The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 28 tools, Cycles render (single and multi-angle image blocks), an MP4 turntable with state restoration, keyframe insert/interpolate/delete, glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints & request history, scene validation, seeded scatter, procedural materials, atmosphere presets, `run_python` error paths, token rejection, and malformed requests.
 
 **Adding a tool** takes three edits: a `@handler("name")` function in `ops.py`, a schema entry in `TOOLS` in `shadevane_mcp_server.py`, and a test step in `tests/e2e_test.py`.
 
@@ -374,7 +377,6 @@ The bridge itself is done. What comes next deepens the **look → judge → fix*
 
 ### Next — v0.6 "showcase"
 
-- **`render_turntable` + `keyframe_object`** — render N orbiting frames and encode an MP4 with Blender's built-in FFmpeg output (no external dependencies); keyframe location/rotation/scale with interpolation.
 - **Contact-sheet `render_multiview`** — a `layout: "sheet"` option that composites the views into one grid image alongside the individual files, so inspection costs one image block instead of seven. Follow-up: `compare_renders(before, after)`.
 - **MCP resources & prompts** — serve the 7 `references/*.md` docs and the 7 prompt templates over the protocol (`resources/list`, `prompts/list`) so any MCP client gets the workflow knowledge without installing the skill.
 - **`restore_checkpoint`** — safe in-session rollback without reopening `.blend` in the UI, plus optional auto-checkpoint before destructive tools (`delete_objects`, large scatters).

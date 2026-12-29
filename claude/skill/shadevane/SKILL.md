@@ -14,7 +14,7 @@ and the user may have their own work open — treat the scene as shared and hand
 Use the `shadevane` MCP tools when they are available (names: `get_scene_info`, `run_python`,
 `create_primitive`, `modify_object`, `delete_objects`, `create_material`, `assign_material`,
 `add_modifier`, `create_camera`, `add_light`, `set_render_settings`, `render_image`,
-`render_multiview`, `get_viewport_screenshot`, `export_scene`, `import_scene`, `save_blend`,
+`render_multiview`, `render_turntable`, `keyframe_object`, `get_viewport_screenshot`, `export_scene`, `import_scene`, `save_blend`,
 `select_objects`, `create_checkpoint`, `list_checkpoints`, `get_request_history`,
 `validate_scene`, `scatter_objects`, `build_material`, `set_atmosphere`, `ping`).
 
@@ -23,7 +23,7 @@ this `SKILL.md`):
 
 ```bash
 python scripts/shadevane_cli.py check            # connection + scene summary
-python scripts/shadevane_cli.py tools            # list the 26 tools
+python scripts/shadevane_cli.py tools            # list the 28 tools
 python scripts/shadevane_cli.py schema <tool>    # full parameter schema
 python scripts/shadevane_cli.py scene --detail summary
 python scripts/shadevane_cli.py call <tool> '{"json": "args"}'
@@ -34,7 +34,7 @@ returns an image (render / viewport screenshot), the picture is saved to the `fi
 result — open that file to actually look at it.
 
 If neither works and you see *"Cannot reach Blender"*: Blender isn't open, or the add-on is
-disabled. Ask the user to open Blender (the bridge auto-starts ~3 s after launch; they can confirm
+disabled. Ask the user to open Blender (the bridge auto-starts ~1.5 s after launch; they can confirm
 under 3D Viewport → `N` → **Shadevane** → "Bridge running"). Do not try to launch Blender yourself.
 
 ## 2. Look before you touch
@@ -110,13 +110,14 @@ inspect → plan / approval → checkpoint → build with high-level tools
 
 ## 5. When to use `run_python`
 
-The 25 high-level tools cover most modelling; `run_python` is the escape hatch for anything custom.
+The 27 high-level tools cover most modelling; `run_python` is the escape hatch for anything custom.
 Pre-defined globals: `bpy`, `bmesh`, `mathutils`, `Vector`, `Euler`, `Matrix`, `math`, `json`,
 `random`, `os`, `time`. Capture output with `print()`; assign a JSON-serialisable value to
 `result = …` to return structured data. Each call gets a fresh namespace; the scene is the persistent state.
 
-Good uses: procedural meshes via `bmesh`, geometry-nodes modifiers, keyframes/animation
-(`obj.keyframe_insert`), drivers, custom node trees, parenting/collections, batch operations.
+Good uses: procedural meshes via `bmesh`, geometry-nodes modifiers, drivers, custom node trees,
+parenting/collections, batch operations. For simple animation prefer `keyframe_object` and
+`render_turntable`; use `run_python` (`obj.keyframe_insert`) for complex rigs.
 
 ```python
 # example: tapered procedural tower via bmesh
@@ -142,8 +143,10 @@ time**, `save_blend` first, and prefer data-API/bmesh code over operators.
   `add_modifier` → preview. To recolour: `create_material` then `assign_material(object, material)`.
 - **Deliver a 3D file**: `export_scene(filepath='C:/…/model.glb', format='glb', selected_only=…)` —
   formats: glb, gltf, fbx, obj, stl. Use `select_objects` first if exporting only part of the scene.
-- **Animation**: `run_python` with `frame_current` + `keyframe_insert(data_path='location', frame=…)`;
-  set `frame_start`/`frame_end`/`fps` via `set_render_settings`; render a specific `frame` with `render_image`.
+- **Animation**: `keyframe_object(name, frame, channel='location'|'rotation_euler'|'scale', value=…,
+  interpolation='LINEAR')` at two frames → set `frame_start`/`frame_end`/`fps` via `set_render_settings` →
+  preview a `frame` with `render_image`, or render a spinning MP4 with `render_turntable(frames=…, fps=…,
+  include_image=true)` (Blender's built-in FFmpeg, no external tools; restores camera and settings).
 - **Check the viewport**: `get_viewport_screenshot` returns what the user actually sees (GUI only; it fails
   in background mode — fall back to `render_image`).
 
@@ -156,7 +159,7 @@ exported/saved files are (full paths), and anything you noticed but didn't touch
 
 Read these when you need exact parameters or recipes (they sit next to this `SKILL.md`):
 
-- `references/tool-cookbook.md` — copy-paste JSON arguments for all 26 tools
+- `references/tool-cookbook.md` — copy-paste JSON arguments for all 28 tools
 - `references/advanced-tools.md` — validate_scene, scatter_objects, build_material, set_atmosphere recipes
 - `references/visual-inspection.md` — multi-angle feedback loop, defect checklist, multiview recipes
 - `references/environment-composition.md` — spatial planning, layers, scale anchors, room/street/vegetation recipes

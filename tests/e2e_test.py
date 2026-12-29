@@ -212,7 +212,8 @@ def main(argv=None):
             "create_material", "assign_material", "add_modifier", "create_camera", "add_light",
             "set_render_settings", "render_image", "get_viewport_screenshot", "export_scene",
             "import_scene", "save_blend", "select_objects", "ping",
-            "render_multiview", "create_checkpoint", "list_checkpoints", "get_request_history",
+            "render_multiview", "render_turntable", "keyframe_object", "create_checkpoint",
+            "list_checkpoints", "get_request_history",
             "validate_scene", "scatter_objects", "build_material", "set_atmosphere",
         }
         assert expected <= names, f"missing: {expected - names}"
@@ -421,6 +422,126 @@ def main(argv=None):
         return f"2 angles, {len(out['images'])} image blocks, camera restored"
 
     check("render_multiview renders several angles with image blocks", t_render_multiview)
+
+    def t_keyframe_location():
+        data = jdata(tool("keyframe_object", {
+            "name": "TestCube", "frame": 1, "channel": "location",
+            "value": [0, 0, 2], "interpolation": "LINEAR",
+        }))
+        assert data["channel"] == "location" and data["keyframes"] == [1], data
+        data = jdata(tool("keyframe_object", {
+            "name": "TestCube", "frame": 25, "channel": "location", "value": [0, 0, 4],
+        }))
+        assert data["keyframes"] == [1, 25], data
+        assert data["interpolation"] == "BEZIER", data
+        code = (
+            "ob = bpy.data.objects['TestCube']\n"
+            "ad = ob.animation_data\n"
+            "act = ad.action if ad else None\n"
+            "curves = []\n"
+            "if act:\n"
+            "    try:\n"
+            "        curves = list(act.fcurves)\n"
+            "    except Exception:\n"
+            "        curves = []\n"
+            "    if not curves:\n"
+            "        for layer in getattr(act, 'layers', []):\n"
+            "            for strip in getattr(layer, 'strips', []):\n"
+            "                for bag in getattr(strip, 'channelbags', []):\n"
+            "                    curves.extend(bag.fcurves)\n"
+            "loc = [fc for fc in curves if fc.data_path == 'location']\n"
+            "scene = bpy.context.scene\n"
+            "scene.frame_set(13)\n"
+            "mid = [round(v, 3) for v in bpy.data.objects['TestCube'].location]\n"
+            "scene.frame_set(1)\n"
+            "result = {'paths': sorted({fc.data_path for fc in curves}),\n"
+            "          'frames': sorted({int(round(kp.co.x)) for fc in loc for kp in fc.keyframe_points}),\n"
+            "          'interp': sorted({kp.interpolation for fc in loc for kp in fc.keyframe_points}),\n"
+            "          'mid': mid}\n"
+        )
+        data = jdata(tool("run_python", {"code": code}))["result"]
+        assert "location" in data["paths"], data
+        assert data["frames"] == [1, 25], data
+        assert data["interp"] == ["BEZIER", "LINEAR"], data
+        assert abs(data["mid"][2] - 3.0) < 1e-2, f"frame 13 should sit midway between 2 and 4: {data['mid']}"
+        return f"keys at {data['frames']}, mid z={data['mid'][2]}"
+
+    check("keyframe_object keys location and interpolates between keys", t_keyframe_location)
+
+    def t_keyframe_rotation_delete():
+        data = jdata(tool("keyframe_object", {
+            "name": "TestCube", "frame": 1, "channel": "rotation_euler", "value": 0, "interpolation": "LINEAR",
+        }))
+        assert data["value_deg"] == [0.0, 0.0, 0.0], data
+        data = jdata(tool("keyframe_object", {
+            "name": "TestCube", "frame": 11, "channel": "rotation_euler", "value": 90,
+        }))
+        assert data["keyframes"] == [1, 11] and abs(data["value_deg"][2] - 90.0) < 1e-3, data
+        code = (
+            "scene = bpy.context.scene\n"
+            "scene.frame_set(11)\n"
+            "deg = round(math.degrees(bpy.data.objects['TestCube'].rotation_euler.z), 2)\n"
+            "scene.frame_set(1)\n"
+            "result = deg\n"
+        )
+        deg = jdata(tool("run_python", {"code": code}))["result"]
+        assert abs(deg - 90.0) < 0.05, deg
+        # scale accepts a single uniform number
+        data = jdata(tool("keyframe_object", {
+            "name": "TestCube", "frame": 5, "channel": "scale", "value": 1.5,
+        }))
+        assert data["value"] == [1.5, 1.5, 1.5], data
+        deleted = jdata(tool("keyframe_object", {
+            "name": "TestCube", "frame": 11, "channel": "rotation_euler", "delete": True,
+        }))
+        assert deleted["keyframes"] == [1] and deleted["deleted_frame"] == 11, deleted
+        out = tool("keyframe_object", {"name": "TestCube", "frame": 99, "channel": "rotation_euler", "delete": True})
+        assert out["is_error"] and "No rotation_euler keyframe at frame 99" in out["text"], out["text"][:300]
+        # clean up so later checks see a static, un-keyframed cube
+        for channel, frame in (("location", 1), ("location", 25), ("rotation_euler", 1), ("scale", 5)):
+            jdata(tool("keyframe_object", {"name": "TestCube", "frame": frame, "channel": channel, "delete": True}))
+        jdata(tool("modify_object", {"name": "TestCube", "location": [0, 0, 2], "rotation": [0, 0, 45], "scale": 2}))
+        jdata(tool("set_render_settings", {"frame_current": 1}))
+        return "90 deg about Z at frame 11, scale 1.5 uniform, keys deleted cleanly"
+
+    check("keyframe_object keys rotation in degrees, scale and deletes keys", t_keyframe_rotation_delete)
+
+    def t_render_turntable():
+        before = jdata(tool("get_scene_info"))["render"]
+        out_file = work / "turntable.mp4"
+        out = tool("render_turntable", {
+            "frames": 4, "fps": 8, "resolution_x": 64, "resolution_y": 40, "samples": 1,
+            "filepath": str(out_file), "include_image": True, "timeout": 300,
+        }, timeout=320)
+        assert not out["is_error"], out["text"][:500]
+        data = jdata(out)
+        assert Path(data["filepath"]) == out_file, f"expected exact output path {out_file}, got {data['filepath']}"
+        assert out_file.exists() and out_file.stat().st_size > 500, data
+        assert data["frames"] == 4 and data["fps"] == 8, data
+        assert data["width"] == 64 and data["height"] == 40, data
+        assert data["camera_restored"] is True, data
+        assert len(out["images"]) == 1, f"expected 1 poster image block, got {len(out['images'])}"
+        assert "base64" not in data and "base64" not in data.get("poster", {}), "base64 should be moved into an image block"
+        assert Path(data["poster"]["filepath"]).exists(), data.get("poster")
+        after = jdata(tool("get_scene_info"))["render"]
+        for field in ("effective_resolution", "samples", "engine", "camera", "output_format",
+                      "frame_range", "fps", "film_transparent"):
+            assert after[field] == before[field], f"{field} not restored: {before[field]!r} -> {after[field]!r}"
+        info = jdata(tool("get_scene_info"))
+        names = {o["name"] for o in info["objects"]}
+        assert not any("ShadevaneTurntable" in n for n in names), f"turntable rig left behind: {names}"
+        return f"{data['size_bytes']}B mp4, {data['frames']} frames @ {data['fps']} fps, settings restored"
+
+    check("render_turntable renders an MP4 orbit and restores the scene", t_render_turntable)
+
+    def t_turntable_bad_params():
+        out = tool("render_turntable", {"angle": 0})
+        assert out["is_error"] and "angle" in out["text"], out["text"][:300]
+        out = tool("render_turntable", {"elevation": 95})
+        assert out["is_error"] and "elevation" in out["text"], out["text"][:300]
+        return "rejects zero angle and out-of-range elevation"
+
+    check("render_turntable validates parameters", t_turntable_bad_params)
 
     def t_screenshot_background():
         out = tool("get_viewport_screenshot", {})
