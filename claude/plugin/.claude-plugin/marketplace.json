@@ -8,7 +8,7 @@
     {
       "name": "shadevane",
       "source": "./shadevane",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "description": "Drive a live Blender session from Claude Code: model, material, light, render and export 3D scenes through Shadevane.",
       "keywords": [
         "blender",

@@ -38,7 +38,7 @@ import urllib.error
 import urllib.request
 
 SERVER_NAME = "shadevane"
-SERVER_VERSION = "0.5.0"
+SERVER_VERSION = "0.6.0"
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 DEFAULT_PORT = 9876
 DISCOVERY_FILENAME = "shadevane.json"

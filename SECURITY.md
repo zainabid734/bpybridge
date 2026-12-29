@@ -4,6 +4,7 @@
 
 | Version | Supported |
 |---|---|
+| 0.6.x | ✅ (latest release) |
 | 0.5.x | ✅ (published as Shadevane) |
 | 0.4.x | ✅ (published as BpyBridge) |
 | 0.3.x | ✅ |

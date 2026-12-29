@@ -28,7 +28,7 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 DEFAULT_PORT = 9876
 PORT_SCAN_RANGE = 20
 DEFAULT_TIMEOUT = 120.0
