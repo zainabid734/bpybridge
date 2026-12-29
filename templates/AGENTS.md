@@ -58,6 +58,7 @@
 - `<path/to/shadevane>/references/materials-and-lighting.md` — numeric material & lighting recipes
 - `<path/to/shadevane>/references/live-scene-safety.md` — shared-scene safety checklist
 - `<path/to/shadevane>/references/blender-compatibility.md` — Blender 3.6 → 5.x and headless gotchas
+- `<path/to/shadevane>/references/asset-libraries.md` — CC0 asset references (Poly Haven, ambientCG, Kenney) and Sketchfab links; propose before downloading
 - `<path/to/shadevane>/templates/prompts/` — copy-paste task prompts (including full environments)
 
 ## Reporting back

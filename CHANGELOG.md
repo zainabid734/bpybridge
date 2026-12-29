@@ -22,6 +22,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   writes the same discovery file as the GUI add-on, and supports `--check` (ping a running bridge)
   and `--smoke` (start, verify, stop). Ctrl+C / SIGTERM shuts Blender down cleanly and removes the
   discovery file.
+- **External asset reference guide** — `references/asset-libraries.md` (also served as
+  `shadevane://references/asset-libraries`) documents CC0 lookup sources (Poly Haven, ambientCG,
+  Kenney, Quaternius), Sketchfab link-only search with license caveats, API endpoints, and an
+  approval-first workflow. Shadevane still makes no network calls itself; reference count is now
+  8 guides.
 - **Game-dev helpers** — `optimize_mesh` (triangle budget / ratio + optional `_LOD1..N` copies),
   `create_collision_mesh` (`CONVEX_HULL` / `BOX` / `MESH_COPY` proxies flagged for export), and
   `pack_uvs` (connected-face UV atlas with `island_margin`). All use Blender's data API, so they

@@ -173,6 +173,7 @@ Read these when you need exact parameters or recipes (they sit next to this `SKI
 - `references/materials-and-lighting.md` — Principled BSDF recipes, 3-point/daylight/neon presets, camera & render settings
 - `references/live-scene-safety.md` — checklist for editing a user's open scene safely
 - `references/blender-compatibility.md` — Blender 3.6 → 5.x, headless limits, discovery/env vars
+- `references/asset-libraries.md` — CC0 reference sources (Poly Haven, ambientCG, Kenney), Sketchfab links, license rules; propose before downloading
 
 The same guides are also exposed over MCP as resources (`shadevane://references/<name>`) and the task
 templates as MCP prompts (`product-shot`, `environment-scene`, `turntable-animation`, …) when your

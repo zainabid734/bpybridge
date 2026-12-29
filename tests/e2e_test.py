@@ -239,20 +239,23 @@ def main(argv=None):
         assert "tools" in caps and "resources" in caps and "prompts" in caps, caps
         res = mcp.request("resources/list")["result"]["resources"]
         uris = [r["uri"] for r in res]
-        assert len(res) == 7, f"expected 7 resources, got {len(res)}: {uris}"
+        assert len(res) == 8, f"expected 8 resources, got {len(res)}: {uris}"
         assert all(u.startswith("shadevane://references/") for u in uris), uris
+        assert "shadevane://references/asset-libraries" in uris, uris
         assert all(r["mimeType"] == "text/markdown" and r.get("title") and r.get("description") for r in res), res[:2]
         data = mcp.request("resources/read", {"uri": "shadevane://references/tool-cookbook"})["result"]
         text = data["contents"][0]["text"]
         assert data["contents"][0]["mimeType"] == "text/markdown", data["contents"][0]
         assert text.startswith("# Tool cookbook") and "render_multiview" in text, text[:120]
+        assets = mcp.request("resources/read", {"uri": "shadevane://references/asset-libraries"})["result"]
+        assert "Poly Haven" in assets["contents"][0]["text"] and "CC0" in assets["contents"][0]["text"]
         tpl = mcp.request("resources/templates/list")["result"]["resourceTemplates"]
         assert any(t["uriTemplate"] == "shadevane://references/{name}" for t in tpl), tpl
         err = mcp.request("resources/read", {"uri": "shadevane://references/does-not-exist"})
         assert err["error"]["code"] == -32002, err
-        return f"7 resources; tool-cookbook read ({len(text)} chars); template; -32002 on unknown"
+        return f"8 resources; tool-cookbook read ({len(text)} chars); asset-libraries; template; -32002 on unknown"
 
-    check("MCP resources expose the 7 reference guides", t_resources)
+    check("MCP resources expose the 8 reference guides", t_resources)
 
     def t_prompts():
         prompts = mcp.request("prompts/list")["result"]["prompts"]

@@ -22,6 +22,7 @@ Deeper technical details live in [`../references/`](../references/):
 - [`materials-and-lighting.md`](../references/materials-and-lighting.md) — numeric material & lighting recipes
 - [`live-scene-safety.md`](../references/live-scene-safety.md) — shared-scene safety checklist
 - [`blender-compatibility.md`](../references/blender-compatibility.md) — Blender 3.6 → 5.x gotchas
+- [`asset-libraries.md`](../references/asset-libraries.md) — CC0 asset references (Poly Haven, ambientCG, Kenney) and Sketchfab links
 
 The same references are bundled inside the Claude skill and plugin packages, so Claude Desktop
 and Claude Code can read them directly when the skill is active.

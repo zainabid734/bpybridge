@@ -75,6 +75,7 @@ Localhost-only (`127.0.0.1`, port 9876 by default), random per-session token in
 - [Materials & lighting](references/materials-and-lighting.md) — numeric Principled BSDF and lighting recipes
 - [Live-scene safety](references/live-scene-safety.md) — checklist for editing a user's open scene
 - [Blender compatibility](references/blender-compatibility.md) — 3.6 → 5.x and headless notes
+- [External asset libraries](references/asset-libraries.md) — CC0 reference sources (Poly Haven, ambientCG, Kenney) and Sketchfab links, license rules, approval-first workflow
 - [Agent rules template](templates/AGENTS.md) — drop-in `AGENTS.md` / `CLAUDE.md` / `.cursorrules`
 - [Prompt templates](templates/prompts/) — 7 copy-paste task prompts (including full environments)
 - [Claude skill](claude/skill/shadevane/SKILL.md) — skill + bundled references + CLI fallback

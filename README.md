@@ -319,13 +319,20 @@ risky edits:
 | [`references/materials-and-lighting.md`](references/materials-and-lighting.md) | Principled BSDF recipes, 3-point / daylight / neon presets, camera & render settings |
 | [`references/live-scene-safety.md`](references/live-scene-safety.md) | Checklist for editing a user's open Blender scene |
 | [`references/blender-compatibility.md`](references/blender-compatibility.md) | Blender 3.6 → 5.x, headless limits, discovery & env vars |
+| [`references/asset-libraries.md`](references/asset-libraries.md) | Pure-reference guide to CC0 assets (Poly Haven, ambientCG, Kenney, Quaternius) and Sketchfab links — licenses, API endpoints, approval-first workflow |
 
 The `references/` folder is bundled into the Claude skill zip, the Claude Code plugin and the
 `.mcpb` desktop extension, so agents can read the cookbook, visual-inspection loop and recipes
 directly when the skill is active.
 
+**External asset references (no downloads):** [`references/asset-libraries.md`](references/asset-libraries.md)
+points agents at CC0 libraries — Poly Haven (HDRIs, PBR textures, glTF models), ambientCG, Kenney
+and Quaternius — plus Sketchfab search links with license notes. Shadevane never fetches assets
+automatically: agents propose candidates and licenses, you approve and download locally, then use
+`import_scene` or `run_python` as usual.
+
 **Served over MCP too:** any MCP client gets this content without installing the skill. The server
-exposes the 7 reference guides as resources (`shadevane://references/<name>`, e.g.
+exposes the 8 reference guides as resources (`shadevane://references/<name>`, e.g.
 `shadevane://references/tool-cookbook`) and the 7 task templates as MCP prompts (`product-shot`,
 `environment-scene`, `turntable-animation`, …; each takes an optional `details` argument) whenever
 the client supports resources/prompts. Content is discovered next to the server file
@@ -407,7 +414,7 @@ tools/list, resources/prompts, error codes, stdio subprocess), `install_mcp.py` 
 (JSON/TOML idempotence, backups, dry-run), bundle contents, and a schema/handler contract test
 that parses `@handler` signatures in `ops.py` and fails if a `TOOLS` entry drifts.
 
-The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 36 tools, MCP resources and prompts (7 each), Cycles render (single and multi-angle image blocks, a labelled contact sheet with one image block), a before/after comparison image, an MP4 turntable with state restoration, keyframe insert/interpolate/delete, glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints (auto-checkpoint, in-session restore, pre-restore safety copy), request ids / idempotency / status & history, scene validation, seeded scatter, procedural materials, Geometry Nodes & material recipes, atmosphere presets, `run_python` error paths, token rejection, malformed requests, and the headless bridge launcher (`--smoke`, `--check`).
+The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 36 tools, MCP resources (8) and prompts (7), Cycles render (single and multi-angle image blocks, a labelled contact sheet with one image block), a before/after comparison image, an MP4 turntable with state restoration, keyframe insert/interpolate/delete, glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints (auto-checkpoint, in-session restore, pre-restore safety copy), request ids / idempotency / status & history, scene validation, seeded scatter, procedural materials, Geometry Nodes & material recipes, atmosphere presets, `run_python` error paths, token rejection, malformed requests, and the headless bridge launcher (`--smoke`, `--check`).
 
 **Adding a tool** takes three edits: a `@handler("name")` function in `ops.py`, a schema entry in `TOOLS` in `shadevane_mcp_server.py`, and a test step in `tests/e2e_test.py` — the contract test catches any schema/handler drift immediately.
 
