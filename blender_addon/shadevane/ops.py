@@ -512,7 +512,13 @@ def op_get_scene_info(detail="summary", max_objects=200):
             entry["collections"] = [c.name for c in ob.users_collection]
             entry["hide_render"] = bool(ob.hide_render)
             entry["hide_viewport"] = bool(ob.hide_viewport)
-            entry["modifiers"] = [{"name": m.name, "type": m.type} for m in ob.modifiers]
+            entry["modifiers"] = [
+                dict(
+                    {"name": m.name, "type": m.type},
+                    **({"node_group": m.node_group.name} if m.type == "NODES" and m.node_group else {}),
+                )
+                for m in ob.modifiers
+            ]
             if ob.type == "MESH" and ob.data is not None:
                 entry["mesh"] = {
                     "vertices": len(ob.data.vertices),
@@ -2906,4 +2912,350 @@ def op_build_material(name, preset="plaster", color=None, roughness=None, metall
             assigned.append(ob.name)
     summary = _material_summary(mat)
     summary.update({"preset": key, "assigned": assigned, "node_count": len(nt.nodes)})
+    return summary
+
+
+# ---------------------------------------------------------------------------
+# Geometry Nodes presets & material graph recipes (0.7)
+# ---------------------------------------------------------------------------
+
+_GN_PRESETS = ("scatter_on_faces", "array_along_curve", "instance_points", "grid_array")
+_MATERIAL_RECIPES = ("triplanar_mapping", "gradient_ramp", "emissive_mask")
+
+
+def _gn_socket(collection, names):
+    """First socket matching any candidate name (names differ across Blender versions)."""
+    for name in (names if isinstance(names, (tuple, list)) else (names,)):
+        sock = collection.get(name)
+        if sock is not None:
+            return sock
+    return None
+
+
+def _gn_set(node, names, value):
+    sock = _gn_socket(node.inputs, names)
+    if sock is None:
+        return False
+    try:
+        sock.default_value = value
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
+def _gn_link(nt, src, src_names, dst, dst_names):
+    out = _gn_socket(src.outputs, src_names)
+    inp = _gn_socket(dst.inputs, dst_names)
+    if out is None or inp is None:
+        raise OpError(
+            f"Geometry Nodes socket mismatch: {src.bl_idname}.{src_names} -> "
+            f"{dst.bl_idname}.{dst_names}."
+        )
+    nt.links.new(out, inp)
+
+
+def _gn_optional_link(nt, src, src_names, dst, dst_names):
+    out = _gn_socket(src.outputs, src_names)
+    inp = _gn_socket(dst.inputs, dst_names)
+    if out is not None and inp is not None:
+        try:
+            nt.links.new(out, inp)
+            return True
+        except (RuntimeError, TypeError):
+            pass
+    return False
+
+
+def _gn_node(nt, *bl_idnames):
+    for bl_idname in bl_idnames:
+        try:
+            return nt.nodes.new(bl_idname)
+        except (AttributeError, RuntimeError, TypeError):
+            continue
+    raise OpError(f"None of the Geometry Nodes types {bl_idnames} is available in this Blender version.")
+
+
+def _gn_group(name):
+    ng = bpy.data.node_groups.new(name, "GeometryNodeTree")
+    if hasattr(ng, "interface"):  # Blender 4.0+
+        ng.interface.new_socket(name="Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+        ng.interface.new_socket(name="Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    else:  # Blender 3.6
+        ng.inputs.new("NodeSocketGeometry", "Geometry")
+        ng.outputs.new("NodeSocketGeometry", "Geometry")
+    gin = ng.nodes.new("NodeGroupInput")
+    gout = ng.nodes.new("NodeGroupOutput")
+    return ng, gin, gout
+
+
+def _gn_source_geometry(nt, source, size):
+    """Node producing instance geometry: an existing object's mesh or a unit cube."""
+    if source is not None:
+        info = _gn_node(nt, "GeometryNodeObjectInfo")
+        info.inputs["Object"].default_value = source
+        _gn_set(info, ("As Instance",), False)
+        return info, "Geometry"
+    cube = _gn_node(nt, "GeometryNodeMeshCube")
+    _gn_set(cube, ("Size",), (size * 2.0, size * 2.0, size * 2.0))
+    return cube, "Mesh"
+
+
+@handler("add_geo_nodes")
+def op_add_geo_nodes(
+    object, preset, source=None, density=20.0, distance=0.35, count=12,
+    size=0.15, seed=42, spacing=1.0, count_x=4, count_y=4,
+    length=5.0, realize=False, name=None,
+):
+    """Attach a Geometry Nodes preset modifier to a mesh or curve object."""
+    key = str(preset).lower().strip()
+    if key not in _GN_PRESETS:
+        raise OpError(f"Unknown Geometry Nodes preset '{preset}'. Choose from: {', '.join(_GN_PRESETS)}.")
+    ob = _get_object(object)
+    if ob.type not in {"MESH", "CURVE"}:
+        raise OpError(f"Geometry Nodes preset '{key}' needs a MESH or CURVE object, got {ob.type}.")
+    density = max(0.01, float(density))
+    distance = max(0.001, float(distance))
+    count = max(1, min(int(count), 500))
+    size = max(0.001, float(size))
+    seed = int(seed)
+    spacing = max(0.01, float(spacing))
+    count_x = max(1, min(int(count_x), 100))
+    count_y = max(1, min(int(count_y), 100))
+    length = max(0.01, float(length))
+    realize = bool(realize)
+    src_ob = _get_object(source) if source else None
+    if src_ob is not None and (src_ob.type != "MESH" or src_ob.data is None):
+        raise OpError(f"Geometry Nodes source '{source}' must be a MESH object.")
+
+    mod_name = name or f"ShadevaneGN_{key}"
+    ng_name = f"Shadevane_{key}_{ob.name}"
+    old = ob.modifiers.get(mod_name)
+    if old is not None:
+        ob.modifiers.remove(old)
+    old_ng = bpy.data.node_groups.get(ng_name)
+    if old_ng is not None and old_ng.users == 0:
+        bpy.data.node_groups.remove(old_ng)
+    ng, gin, gout = _gn_group(ng_name)
+    nt = ng
+
+    if key == "scatter_on_faces":
+        if ob.type != "MESH":
+            raise OpError("'scatter_on_faces' requires a MESH object.")
+        dist = _gn_node(nt, "GeometryNodeDistributePointsOnFaces")
+        _gn_link(nt, gin, "Geometry", dist, "Mesh")
+        _gn_set(dist, ("Distance Min",), distance)
+        _gn_set(dist, ("Density Max", "Density"), density)
+        _gn_set(dist, ("Density Factor",), 1.0)
+        _gn_set(dist, ("Seed",), seed)
+        src_node, src_out = _gn_source_geometry(nt, src_ob, size)
+        inst = _gn_node(nt, "GeometryNodeInstanceOnPoints")
+        _gn_link(nt, dist, "Points", inst, "Points")
+        _gn_link(nt, src_node, src_out, inst, "Instance")
+        tail, out_name = inst, "Instances"
+    elif key == "array_along_curve":
+        if ob.type == "CURVE":
+            curve_in, curve_out = gin, "Geometry"
+        else:
+            line = _gn_node(nt, "GeometryNodeCurvePrimitiveLine")
+            _gn_set(line, ("Start",), (0.0, 0.0, 0.0))
+            _gn_set(line, ("End",), (length, 0.0, 0.0))
+            curve_in, curve_out = line, "Curve"
+        resample = _gn_node(nt, "GeometryNodeResampleCurve")
+        try:
+            resample.mode = "COUNT"
+        except (AttributeError, TypeError, ValueError):
+            pass
+        _gn_link(nt, curve_in, curve_out, resample, "Curve")
+        _gn_set(resample, ("Count",), count)
+        c2p = _gn_node(nt, "GeometryNodeCurveToPoints")
+        try:
+            c2p.mode = "EVALUATED"
+        except (AttributeError, TypeError, ValueError):
+            pass
+        _gn_link(nt, resample, "Curve", c2p, "Curve")
+        _gn_set(c2p, ("Count",), count)
+        src_node, src_out = _gn_source_geometry(nt, src_ob, size)
+        inst = _gn_node(nt, "GeometryNodeInstanceOnPoints")
+        _gn_link(nt, c2p, "Points", inst, "Points")
+        _gn_optional_link(nt, c2p, "Rotation", inst, "Rotation")
+        _gn_link(nt, src_node, src_out, inst, "Instance")
+        tail, out_name = inst, "Instances"
+    elif key == "instance_points":
+        if ob.type != "MESH":
+            raise OpError("'instance_points' requires a MESH object.")
+        m2p = _gn_node(nt, "GeometryNodeMeshToPoints")
+        _gn_link(nt, gin, "Geometry", m2p, "Mesh")
+        _gn_set(m2p, ("Radius",), 0.01)
+        src_node, src_out = _gn_source_geometry(nt, src_ob, size)
+        inst = _gn_node(nt, "GeometryNodeInstanceOnPoints")
+        _gn_link(nt, m2p, "Points", inst, "Points")
+        _gn_link(nt, src_node, src_out, inst, "Instance")
+        tail, out_name = inst, "Instances"
+    else:  # grid_array
+        grid = _gn_node(nt, "GeometryNodeMeshGrid")
+        _gn_set(grid, ("Size X",), (count_x - 1) * spacing)
+        _gn_set(grid, ("Size Y",), (count_y - 1) * spacing)
+        _gn_set(grid, ("Vertices X",), count_x)
+        _gn_set(grid, ("Vertices Y",), count_y)
+        m2p = _gn_node(nt, "GeometryNodeMeshToPoints")
+        _gn_link(nt, grid, "Mesh", m2p, "Mesh")
+        src_node, src_out = _gn_source_geometry(nt, src_ob, size)
+        inst = _gn_node(nt, "GeometryNodeInstanceOnPoints")
+        _gn_link(nt, m2p, "Points", inst, "Points")
+        _gn_link(nt, src_node, src_out, inst, "Instance")
+        tail, out_name = inst, "Instances"
+
+    if realize:
+        real = _gn_node(nt, "GeometryNodeRealizeInstances")
+        _gn_link(nt, tail, out_name, real, "Geometry")
+        tail, out_name = real, "Geometry"
+    _gn_link(nt, tail, out_name, gout, "Geometry")
+
+    mod = ob.modifiers.new(name=mod_name, type="NODES")
+    mod.node_group = ng
+    _update_view()
+    return {
+        "object": ob.name,
+        "preset": key,
+        "modifier": mod.name,
+        "node_group": ng.name,
+        "node_count": len(nt.nodes),
+        "source": src_ob.name if src_ob else None,
+        "realize": realize,
+        "params": {
+            "density": density, "distance": distance, "count": count, "size": size,
+            "seed": seed, "spacing": spacing, "count_x": count_x, "count_y": count_y, "length": length,
+        },
+    }
+
+
+@handler("edit_material_nodes")
+def op_edit_material_nodes(
+    material, recipe, color_a=None, color_b=None, scale=8.0, roughness=0.5,
+    strength=2.0, threshold=0.6, axis="Z", assign_to=None,
+):
+    """Apply a procedural material graph recipe (triplanar_mapping, gradient_ramp, emissive_mask)."""
+    key = str(recipe).lower().strip()
+    if key not in _MATERIAL_RECIPES:
+        raise OpError(f"Unknown material recipe '{recipe}'. Choose from: {', '.join(_MATERIAL_RECIPES)}.")
+    ca = _parse_color(color_a) if color_a is not None else _parse_color("#6b5a45")
+    cb = _parse_color(color_b) if color_b is not None else _parse_color("#d9c5a0")
+    scale = max(0.01, float(scale))
+    roughness = max(0.0, min(1.0, float(roughness)))
+    strength = max(0.0, float(strength))
+    threshold = max(0.05, min(0.95, float(threshold)))
+    axis = str(axis).upper().strip()
+    if axis not in ("X", "Y", "Z"):
+        raise OpError("'axis' must be X, Y or Z.")
+    if not isinstance(material, str) or not material.strip():
+        raise OpError("Material 'material' must be a non-empty string.")
+
+    mat = bpy.data.materials.get(material) or bpy.data.materials.new(material)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    _set_socket(bsdf, "Roughness", roughness)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+
+    if key == "triplanar_mapping":
+        # Three axis-projected noises blended by the absolute world normal.
+        geom = nt.nodes.new("ShaderNodeNewGeometry")
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(geom.outputs["Normal"], sep.inputs["Vector"])
+        noises, weights = [], []
+        for channel, mask in (("X", (1.0, 0.0, 0.0)), ("Y", (0.0, 1.0, 0.0)), ("Z", (0.0, 0.0, 1.0))):
+            vm = nt.nodes.new("ShaderNodeVectorMath")
+            vm.operation = "MULTIPLY"
+            vm.inputs[1].default_value = tuple(v * scale for v in mask)
+            nt.links.new(tc.outputs["Object"], vm.inputs[0])
+            noise = nt.nodes.new("ShaderNodeTexNoise")
+            noise.inputs["Scale"].default_value = 1.0
+            noise.inputs["Detail"].default_value = 4.0
+            nt.links.new(vm.outputs["Vector"], noise.inputs["Vector"])
+            noises.append(noise)
+            abs_n = nt.nodes.new("ShaderNodeMath")
+            abs_n.operation = "ABSOLUTE"
+            nt.links.new(sep.outputs[channel], abs_n.inputs[0])
+            weights.append(abs_n)
+        wsum = nt.nodes.new("ShaderNodeMath")
+        wsum.operation = "ADD"
+        nt.links.new(weights[0].outputs["Value"], wsum.inputs[0])
+        nt.links.new(weights[1].outputs["Value"], wsum.inputs[1])
+        wsum2 = nt.nodes.new("ShaderNodeMath")
+        wsum2.operation = "ADD"
+        nt.links.new(wsum.outputs["Value"], wsum2.inputs[0])
+        nt.links.new(weights[2].outputs["Value"], wsum2.inputs[1])
+        safe = nt.nodes.new("ShaderNodeMath")
+        safe.operation = "MAXIMUM"
+        safe.inputs[1].default_value = 1e-4
+        nt.links.new(wsum2.outputs["Value"], safe.inputs[0])
+        accum = None
+        for noise, weight in zip(noises, weights):
+            mul = nt.nodes.new("ShaderNodeMath")
+            mul.operation = "MULTIPLY"
+            nt.links.new(noise.outputs["Fac"], mul.inputs[0])
+            nt.links.new(weight.outputs["Value"], mul.inputs[1])
+            if accum is None:
+                accum = mul.outputs["Value"]
+            else:
+                add = nt.nodes.new("ShaderNodeMath")
+                add.operation = "ADD"
+                nt.links.new(accum, add.inputs[0])
+                nt.links.new(mul.outputs["Value"], add.inputs[1])
+                accum = add.outputs["Value"]
+        div = nt.nodes.new("ShaderNodeMath")
+        div.operation = "DIVIDE"
+        nt.links.new(accum, div.inputs[0])
+        nt.links.new(safe.outputs["Value"], div.inputs[1])
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        ramp.color_ramp.elements[0].color = ca
+        ramp.color_ramp.elements[1].color = cb
+        nt.links.new(div.outputs["Value"], ramp.inputs["Fac"])
+        nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    elif key == "gradient_ramp":
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        ramp.color_ramp.elements[0].color = ca
+        ramp.color_ramp.elements[1].color = cb
+        nt.links.new(sep.outputs[axis], ramp.inputs["Fac"])
+        nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    else:  # emissive_mask
+        noise = nt.nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = scale
+        noise.inputs["Detail"].default_value = 3.0
+        nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        ramp.color_ramp.elements[0].position = max(0.0, threshold - 0.05)
+        ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+        ramp.color_ramp.elements[1].position = min(1.0, threshold + 0.05)
+        ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
+        nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+        mixed = _mix_color_node(nt, ramp.outputs["Color"], ca, cb)
+        nt.links.new(mixed, bsdf.inputs["Base Color"])
+        _set_socket(bsdf, ("Emission Color", "Emission"), cb)
+        em_sock = _gn_socket(bsdf.inputs, ("Emission Strength",))
+        if em_sock is not None:
+            mult = nt.nodes.new("ShaderNodeMath")
+            mult.operation = "MULTIPLY"
+            mult.inputs[1].default_value = strength
+            nt.links.new(ramp.outputs["Color"], mult.inputs[0])
+            nt.links.new(mult.outputs["Value"], em_sock)
+
+    mat.diffuse_color = ca
+    assigned = []
+    if assign_to is not None:
+        targets = [assign_to] if isinstance(assign_to, str) else list(assign_to)
+        for tname in targets:
+            ob = _get_object(tname)
+            if ob.type not in MATERIAL_TYPES or ob.data is None or not hasattr(ob.data, "materials"):
+                raise OpError(f"Object '{tname}' cannot hold materials.")
+            ob.data.materials.clear()
+            ob.data.materials.append(mat)
+            assigned.append(ob.name)
+    summary = _material_summary(mat)
+    summary.update({"recipe": key, "node_count": len(nt.nodes), "assigned": assigned})
     return summary

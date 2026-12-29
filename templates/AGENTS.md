@@ -51,7 +51,7 @@
 
 ## References (read when needed)
 
-- `<path/to/shadevane>/references/tool-cookbook.md` — exact JSON shapes for all 31 tools
+- `<path/to/shadevane>/references/tool-cookbook.md` — exact JSON shapes for all 33 tools
 - `<path/to/shadevane>/references/advanced-tools.md` — validation, seeded scatter, procedural materials, atmosphere presets
 - `<path/to/shadevane>/references/visual-inspection.md` — multi-angle feedback loop and defect checklist
 - `<path/to/shadevane>/references/environment-composition.md` — spatial planning, layering and scale anchors

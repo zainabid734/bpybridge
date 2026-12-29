@@ -289,4 +289,15 @@ that partially succeeded.
 // pass "create_fog": false or "fog_density": 0 to remove haze
 ```
 
+```json
+// add_geo_nodes — presets: scatter_on_faces | array_along_curve | instance_points | grid_array
+{"object": "Ground", "preset": "scatter_on_faces", "source": "PebbleMesh",
+ "density": 20, "distance": 0.35, "seed": 42, "realize": true}
+// 'source' is optional (unit cube sized by `size`); visible in get_scene_info(detail="full")
+
+// edit_material_nodes — recipes: triplanar_mapping | gradient_ramp | emissive_mask
+{"material": "Mat_Triplanar", "recipe": "triplanar_mapping",
+ "color_a": "#223344", "color_b": "#ccaa77", "scale": 6.0, "assign_to": ["Wall_North"]}
+```
+
 Full preset tables, parameters and workflow: [`advanced-tools.md`](advanced-tools.md).

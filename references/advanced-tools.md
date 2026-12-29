@@ -1,8 +1,8 @@
 # Advanced quality tools
 
-Four high-leverage tools for taking a blocking pass to a finished render. They target the
+Six high-leverage tools for taking a blocking pass to a finished render. They target the
 mechanical problems agents struggle with when eyeballing a scene: floating props, intersections,
-copy-paste repetition, flat materials and inconsistent mood.
+copy-paste repetition, flat materials, node graphs and inconsistent mood.
 
 ## `validate_scene` — find defects before rendering
 
@@ -129,11 +129,57 @@ Overrides: `world_color`, `world_strength`, `sun_energy`, `sun_color`, `sun_rota
 - Combine with practical lights (`add_light`) for warm lamps against a cool dusk world — that
   contrast is what makes the abandoned street and bedroom scenes read well.
 
+## `add_geo_nodes` — version-safe Geometry Nodes presets
+
+Attaches a `NODES` modifier with a generated node group to a MESH or CURVE object. Unlike
+`run_python`, socket names are resolved across Blender versions and the result is visible in
+`get_scene_info(detail="full")` as a modifier with its `node_group` name. Re-applying the same
+preset replaces that modifier rather than stacking duplicates.
+
+```json
+{"name": "add_geo_nodes", "arguments": {
+  "object": "Ground", "preset": "scatter_on_faces",
+  "source": "PebbleMesh", "density": 20, "distance": 0.35, "seed": 42, "realize": true
+}}
+```
+
+| Preset | Graph | Key parameters |
+|---|---|---|
+| `scatter_on_faces` | Distribute Points on Faces → Instance on Points (mesh input) | `density`, `distance`, `seed`, `realize` |
+| `array_along_curve` | Resample Curve → Curve to Points → Instance on Points (uses the object's curve, or an X-axis line on a mesh) | `count`, `length`, `realize` |
+| `instance_points` | Mesh to Points → Instance on Points | `source`, `realize` |
+| `grid_array` | Mesh Grid → Mesh to Points → Instance on Points | `count_x`, `count_y`, `spacing`, `realize` |
+
+`source` must be a MESH object whose geometry is instanced; when omitted, a unit cube sized by
+`size` (half-extent, default `0.15`) is generated inside the node group. `realize: true` appends
+Realize Instances so the output can be edited as real geometry.
+
+## `edit_material_nodes` — procedural shader graph recipes
+
+Replaces a material's node tree with a version-safe node graph and optionally assigns it to one
+or more objects. Creates the material if it does not exist. Useful when you need a specific
+procedural pattern rather than one of `build_material`'s weathered presets.
+
+```json
+{"name": "edit_material_nodes", "arguments": {
+  "material": "Mat_Triplanar", "recipe": "triplanar_mapping",
+  "color_a": "#223344", "color_b": "#ccaa77", "scale": 6.0,
+  "roughness": 0.5, "assign_to": ["Wall_North", "Wall_South"]
+}}
+```
+
+| Recipe | Graph | Key parameters |
+|---|---|---|
+| `triplanar_mapping` | Three axis-projected Noise textures blended by absolute world normal → Color Ramp → Base Color | `scale`, `color_a`, `color_b`, `roughness` |
+| `gradient_ramp` | Generated coordinates → Separate XYZ → Color Ramp → Base Color | `axis` (`X`/`Y`/`Z`), `color_a`, `color_b`, `roughness` |
+| `emissive_mask` | Noise → threshold Color Ramp → mixed Base Color + Emission Strength | `scale`, `threshold`, `strength`, `color_a`, `color_b` |
+
 ## Recommended combined workflow
 
 ```
 get_scene_info → create_checkpoint → build in layers
-  → scatter_objects for repeated props → build_material for surfaces
+  → scatter_objects / add_geo_nodes for repeated props
+  → build_material / edit_material_nodes for surfaces
   → set_atmosphere for mood → validate_scene → render_multiview(include_image=true)
   → fix defects → re-render → final render_image → save_blend / export_scene
 ```

@@ -369,6 +369,66 @@ TOOLS = [
         },
     },
     {
+        "name": "add_geo_nodes",
+        "description": (
+            "Attach a version-safe Geometry Nodes preset modifier to a MESH or CURVE object. Presets: "
+            "'scatter_on_faces' (Poisson-disk scatter of a source/instance cube on mesh faces), "
+            "'array_along_curve' (resample curve or an X-axis line and instance along it), "
+            "'instance_points' (replace mesh vertices with instances), 'grid_array' (instanced XY grid). "
+            "Replaces any modifier of the same name. Visible in get_scene_info(detail='full') as a NODES "
+            "modifier with its node_group name."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "object": {"type": "string", "description": "Target MESH or CURVE object."},
+                "preset": {"type": "string", "enum": ["scatter_on_faces", "array_along_curve", "instance_points", "grid_array"]},
+                "source": {"type": "string", "description": "Optional MESH object to instance; defaults to a unit cube sized by `size`."},
+                "density": {"type": "number", "minimum": 0.01, "description": "scatter_on_faces max density (default 20)."},
+                "distance": {"type": "number", "minimum": 0.001, "description": "scatter_on_faces minimum distance between points (default 0.35)."},
+                "count": {"type": "integer", "minimum": 1, "maximum": 500, "description": "array_along_curve resample count (default 12)."},
+                "size": {"type": "number", "minimum": 0.001, "description": "Half-extent of the default cube instance (default 0.15)."},
+                "seed": {"type": "integer", "description": "Random seed for scatter (default 42)."},
+                "spacing": {"type": "number", "minimum": 0.01, "description": "grid_array spacing (default 1.0)."},
+                "count_x": {"type": "integer", "minimum": 1, "maximum": 100, "description": "grid_array columns (default 4)."},
+                "count_y": {"type": "integer", "minimum": 1, "maximum": 100, "description": "grid_array rows (default 4)."},
+                "length": {"type": "number", "minimum": 0.01, "description": "Fallback line length for array_along_curve on a mesh (default 5.0)."},
+                "realize": {"type": "boolean", "description": "Append Realize Instances to the graph (default false)."},
+                "name": {"type": "string", "description": "Modifier name (default 'ShadevaneGN_<preset>')."},
+            },
+            "required": ["object", "preset"],
+        },
+    },
+    {
+        "name": "edit_material_nodes",
+        "description": (
+            "Apply a procedural material graph recipe, replacing the material's node tree with a "
+            "version-safe shader graph. Recipes: 'triplanar_mapping' (normal-weighted triplanar noise), "
+            "'gradient_ramp' (axis gradient mapped through a colour ramp), 'emissive_mask' (noise-thresholded "
+            "emission mask). Creates the material if needed; optionally assign it to one or more objects."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "material": {"type": "string", "description": "Material name (created if it does not exist)."},
+                "recipe": {"type": "string", "enum": ["triplanar_mapping", "gradient_ramp", "emissive_mask"]},
+                "color_a": _color(_COLOR_DESC + " Default '#6b5a45'."),
+                "color_b": _color(_COLOR_DESC + " Default '#d9c5a0'."),
+                "scale": {"type": "number", "minimum": 0.01, "description": "Noise/projection scale (default 8.0)."},
+                "roughness": {"type": "number", "minimum": 0, "maximum": 1, "description": "Principled BSDF roughness (default 0.5)."},
+                "strength": {"type": "number", "minimum": 0, "description": "emissive_mask emission strength (default 2.0)."},
+                "threshold": {"type": "number", "minimum": 0.05, "maximum": 0.95, "description": "emissive_mask cutoff (default 0.6)."},
+                "axis": {"type": "string", "enum": ["X", "Y", "Z"], "description": "gradient_ramp axis (default Z)."},
+                "assign_to": {
+                    "type": ["string", "array"],
+                    "items": {"type": "string"},
+                    "description": "Object name or list of object names to assign the material to.",
+                },
+            },
+            "required": ["material", "recipe"],
+        },
+    },
+    {
         "name": "create_camera",
         "description": "Create a camera. Give `look_at` (world point to aim at) or `rotation` in degrees. Becomes the scene camera when make_active is true or none exists.",
         "inputSchema": {
@@ -827,11 +887,11 @@ for _tool in TOOLS:
 
 INSTRUCTIONS = (
     "You control a live Blender session through these tools. Start with get_scene_info to see what exists. "
-    "Prefer the high-level tools (create_primitive, modify_object, add_modifier, create_material, "
-    "build_material, assign_material, scatter_objects, create_camera, add_light, set_render_settings, "
-    "set_atmosphere, render_image, render_multiview, render_turntable, keyframe_object, compare_renders) and use "
-    "run_python for anything custom "
-    "(procedural meshes with bmesh, geometry nodes, drivers, ...). "
+    "Prefer the high-level tools (create_primitive, modify_object, add_modifier, add_geo_nodes, "
+    "create_material, edit_material_nodes, build_material, assign_material, scatter_objects, "
+    "create_camera, add_light, set_render_settings, set_atmosphere, render_image, render_multiview, "
+    "render_turntable, keyframe_object, compare_renders) and use run_python for anything custom "
+    "(procedural meshes with bmesh, drivers, ...). "
     "For complex builds: create_checkpoint before big edits, validate_scene to catch floating/clipping "
     "geometry, render_multiview(include_image=true) to inspect several angles (layout='sheet' gives one "
     "contact-sheet image), compare_renders(before, after) to judge a fix, then fix what you see. "

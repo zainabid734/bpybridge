@@ -16,13 +16,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   id with different arguments is rejected. `get_request_status` and `get_request_history` are served
   on the HTTP thread so they work even while Blender's main thread is busy in a long render.
   `get_request_history` entries now include `request_id`.
-- End-to-end suite expanded from 60 to **64** checks (schema exposure, idempotent replay and
+- **Geometry Nodes & material graph presets** — `add_geo_nodes` attaches a version-safe `NODES`
+  modifier (`scatter_on_faces`, `array_along_curve`, `instance_points`, `grid_array`) with a
+  generated node group; `edit_material_nodes` replaces a material's shader graph with a
+  `triplanar_mapping`, `gradient_ramp` or `emissive_mask` recipe and can assign it to objects.
+  Socket/node names are resolved across Blender versions, and `get_scene_info(detail="full")`
+  now includes `node_group` on `NODES` modifiers.
+- End-to-end suite expanded from 60 to **72** checks (schema exposure, idempotent replay and
   argument-mismatch rejection, observed `queued -> running -> done` transitions during an in-flight
-  call, compact result summary, and unknown/missing/invalid id errors).
+  call, compact result summary, unknown/missing/invalid id errors, one e2e check per Geometry Nodes
+  preset, and one per material recipe).
 
 ### Changed
 
-- Docs, skill, prompt templates and the landing page updated for **31 tools**.
+- Docs, skill, prompt templates and the landing page updated for **33 tools**.
 
 ### Fixed
 

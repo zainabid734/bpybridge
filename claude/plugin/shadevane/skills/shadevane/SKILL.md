@@ -23,7 +23,7 @@ this `SKILL.md`):
 
 ```bash
 python scripts/shadevane_cli.py check            # connection + scene summary
-python scripts/shadevane_cli.py tools            # list the 31 tools
+python scripts/shadevane_cli.py tools            # list the 33 tools
 python scripts/shadevane_cli.py schema <tool>    # full parameter schema
 python scripts/shadevane_cli.py scene --detail summary
 python scripts/shadevane_cli.py call <tool> '{"json": "args"}'
@@ -166,7 +166,7 @@ exported/saved files are (full paths), and anything you noticed but didn't touch
 
 Read these when you need exact parameters or recipes (they sit next to this `SKILL.md`):
 
-- `references/tool-cookbook.md` — copy-paste JSON arguments for all 31 tools
+- `references/tool-cookbook.md` — copy-paste JSON arguments for all 33 tools
 - `references/advanced-tools.md` — validate_scene, scatter_objects, build_material, set_atmosphere recipes
 - `references/visual-inspection.md` — multi-angle feedback loop, defect checklist, multiview recipes
 - `references/environment-composition.md` — spatial planning, layers, scale anchors, room/street/vegetation recipes

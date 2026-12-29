@@ -791,14 +791,15 @@ def main(argv=None):
     # ---- request IDs, idempotency and status -------------------------------
     def t_request_id_schema():
         res = mcp.request("tools/list")["result"]["tools"]
-        assert len(res) == 31, f"expected 31 tools, got {len(res)}"
+        assert len(res) == 33, f"expected 33 tools, got {len(res)}"
         by = {t["name"]: t for t in res}
-        for mutating in ("create_primitive", "delete_objects", "run_python", "render_image", "get_request_status"):
+        for mutating in ("create_primitive", "delete_objects", "run_python", "render_image",
+                         "add_geo_nodes", "edit_material_nodes", "get_request_status"):
             assert "request_id" in by[mutating]["inputSchema"]["properties"], mutating
         for ro in ("get_scene_info", "ping", "list_checkpoints", "get_request_history",
                    "render_multiview", "render_turntable", "compare_renders", "validate_scene"):
             assert "request_id" not in by[ro]["inputSchema"]["properties"], ro
-        return "31 tools; request_id on mutating tools only"
+        return "33 tools; request_id on mutating tools only"
 
     check("request_id is exposed on mutating tools only", t_request_id_schema)
 
@@ -948,6 +949,138 @@ def main(argv=None):
         return "abandoned + dusk presets, single sun, haze toggled off"
 
     check("set_atmosphere applies mood presets and haze", t_set_atmosphere)
+
+    # ---- Geometry Nodes presets & material recipes ------------------------
+    jdata(tool("create_primitive", {"type": "plane", "name": "GNPlane", "location": [-8, 0, 0], "size": 4}))
+    jdata(tool("create_primitive", {"type": "cube", "name": "GNSource", "location": [-8, 3, 0], "size": 0.2}))
+    jdata(tool("run_python", {"code": (
+        "import bpy\n"
+        "cu = bpy.data.curves.new('GNCurveData', 'CURVE')\n"
+        "cu.dimensions = '3D'\n"
+        "sp = cu.splines.new('POLY')\n"
+        "sp.points.add(3)\n"
+        "for i, p in enumerate(sp.points):\n"
+        "    p.co = (i, 0.0, 0.0, 1.0)\n"
+        "ob = bpy.data.objects.new('GNCurve', cu)\n"
+        "bpy.context.collection.objects.link(ob)\n"
+        "result = ob.name\n"
+    )}))
+
+    def _gn_visible(obj_name, preset):
+        info = jdata(tool("get_scene_info", {"detail": "full"}))
+        ob = next((o for o in info["objects"] if o["name"] == obj_name), None)
+        assert ob is not None, f"{obj_name} missing from scene"
+        mods = [m for m in ob.get("modifiers", []) if m["type"] == "NODES"]
+        assert mods, f"no NODES modifier on {obj_name}: {ob.get('modifiers')}"
+        matches = [m for m in mods if m.get("node_group") == f"Shadevane_{preset}_{obj_name}"]
+        assert matches, mods
+        return matches[0]
+
+    def t_gn_scatter_on_faces():
+        data = jdata(tool("add_geo_nodes", {
+            "object": "GNPlane", "preset": "scatter_on_faces",
+            "density": 12.0, "distance": 0.4, "size": 0.08, "seed": 7, "realize": True,
+        }))
+        assert data["preset"] == "scatter_on_faces" and data["node_count"] >= 6, data
+        assert data["realize"] is True and data["source"] is None, data
+        assert _gn_visible("GNPlane", "scatter_on_faces")["name"] == "ShadevaneGN_scatter_on_faces"
+        again = jdata(tool("add_geo_nodes", {"object": "GNPlane", "preset": "scatter_on_faces"}))
+        assert again["modifier"] == "ShadevaneGN_scatter_on_faces", again
+        info = jdata(tool("get_scene_info", {"detail": "full"}))
+        ob = next(o for o in info["objects"] if o["name"] == "GNPlane")
+        assert len([m for m in ob["modifiers"] if m["type"] == "NODES"]) == 1, "preset duplicated modifier"
+        return f"{data['node_count']} nodes, replaceable modifier"
+
+    check("add_geo_nodes scatter_on_faces creates modifier visible in get_scene_info", t_gn_scatter_on_faces)
+
+    def t_gn_array_along_curve():
+        data = jdata(tool("add_geo_nodes", {
+            "object": "GNCurve", "preset": "array_along_curve", "count": 6, "size": 0.05,
+        }))
+        assert data["preset"] == "array_along_curve" and data["node_count"] >= 6, data
+        assert _gn_visible("GNCurve", "array_along_curve")["name"] == "ShadevaneGN_array_along_curve"
+        fallback = jdata(tool("add_geo_nodes", {
+            "object": "GNPlane", "preset": "array_along_curve", "count": 4, "length": 2.0,
+            "name": "ShadevaneGN_MeshCurve",
+        }))
+        assert fallback["modifier"] == "ShadevaneGN_MeshCurve", fallback
+        return f"{data['node_count']} nodes on curve + mesh fallback"
+
+    check("add_geo_nodes array_along_curve works on curves and meshes", t_gn_array_along_curve)
+
+    def t_gn_instance_points():
+        data = jdata(tool("add_geo_nodes", {
+            "object": "GNPlane", "preset": "instance_points", "source": "GNSource",
+        }))
+        assert data["preset"] == "instance_points" and data["source"] == "GNSource", data
+        assert data["node_count"] >= 5, data
+        assert _gn_visible("GNPlane", "instance_points")["name"] == "ShadevaneGN_instance_points"
+        return f"{data['node_count']} nodes, source=GNSource"
+
+    check("add_geo_nodes instance_points uses an existing source object", t_gn_instance_points)
+
+    def t_gn_grid_array():
+        data = jdata(tool("add_geo_nodes", {
+            "object": "GNPlane", "preset": "grid_array", "count_x": 3, "count_y": 2, "spacing": 0.5,
+        }))
+        assert data["preset"] == "grid_array" and data["params"]["count_x"] == 3, data
+        assert data["node_count"] >= 5, data
+        assert _gn_visible("GNPlane", "grid_array")["name"] == "ShadevaneGN_grid_array"
+        return f"{data['node_count']} nodes, 3x2 grid"
+
+    check("add_geo_nodes grid_array creates modifier visible in get_scene_info", t_gn_grid_array)
+
+    def t_gn_errors():
+        bad = tool("add_geo_nodes", {"object": "GNPlane", "preset": "no_such_preset"})
+        assert bad["is_error"] and "Unknown Geometry Nodes preset" in bad["text"], bad["text"][:300]
+        bad_type = tool("add_geo_nodes", {"object": "E2ESun", "preset": "instance_points"})
+        assert bad_type["is_error"] and "MESH or CURVE" in bad_type["text"], bad_type["text"][:300]
+        bad_source = tool("add_geo_nodes", {"object": "GNPlane", "preset": "instance_points", "source": "E2ESun"})
+        assert bad_source["is_error"] and "must be a MESH" in bad_source["text"], bad_source["text"][:300]
+        return "preset, object-type and source validation"
+
+    check("add_geo_nodes validates preset and object types", t_gn_errors)
+
+    def t_material_triplanar():
+        data = jdata(tool("edit_material_nodes", {
+            "material": "Mat_Triplanar", "recipe": "triplanar_mapping",
+            "color_a": "#223344", "color_b": "#ccaa77", "scale": 6.0, "assign_to": "TestCube",
+        }))
+        assert data["recipe"] == "triplanar_mapping" and data["node_count"] >= 15, data
+        assert data["assigned"] == ["TestCube"], data
+        info = jdata(tool("get_scene_info", {"detail": "full"}))
+        cube = next(o for o in info["objects"] if o["name"] == "TestCube")
+        assert "Mat_Triplanar" in cube["materials"], cube
+        return f"{data['node_count']} shader nodes, assigned to TestCube"
+
+    check("edit_material_nodes triplanar_mapping builds a full graph", t_material_triplanar)
+
+    def t_material_gradient():
+        data = jdata(tool("edit_material_nodes", {
+            "material": "Mat_Gradient", "recipe": "gradient_ramp",
+            "color_a": "#112233", "color_b": "#ffcc00", "axis": "Y",
+        }))
+        assert data["recipe"] == "gradient_ramp" and data["node_count"] >= 5, data
+        assert data["assigned"] == [], data
+        return f"{data['node_count']} shader nodes"
+
+    check("edit_material_nodes gradient_ramp builds a full graph", t_material_gradient)
+
+    def t_material_emissive():
+        data = jdata(tool("edit_material_nodes", {
+            "material": "Mat_Emissive", "recipe": "emissive_mask",
+            "color_a": "#101010", "color_b": "#ff5500", "strength": 3.0, "threshold": 0.5,
+            "assign_to": ["GNPlane", "GNSource"],
+        }))
+        assert data["recipe"] == "emissive_mask" and data["node_count"] >= 6, data
+        assert set(data["assigned"]) == {"GNPlane", "GNSource"}, data
+        bad = tool("edit_material_nodes", {"material": "Mat_X", "recipe": "nope"})
+        assert bad["is_error"] and "Unknown material recipe" in bad["text"], bad["text"][:300]
+        bad_axis = tool("edit_material_nodes", {"material": "Mat_X", "recipe": "gradient_ramp", "axis": "W"})
+        assert bad_axis["is_error"] and "axis" in bad_axis["text"], bad_axis["text"][:300]
+        return f"{data['node_count']} shader nodes, multi-object assignment + validation"
+
+    check("edit_material_nodes emissive_mask builds a graph and validates inputs", t_material_emissive)
 
     # ---- selection / deletion / errors ------------------------------------
     def t_select():

@@ -58,6 +58,14 @@
       "description": "Add a modifier to an object and optionally set its properties."
     },
     {
+      "name": "add_geo_nodes",
+      "description": "Attach a version-safe Geometry Nodes preset modifier to a MESH or CURVE object."
+    },
+    {
+      "name": "edit_material_nodes",
+      "description": "Apply a procedural material graph recipe, replacing the material's node tree with a version-safe shader graph."
+    },
+    {
       "name": "create_camera",
       "description": "Create a camera."
     },
