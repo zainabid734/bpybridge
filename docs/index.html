@@ -11,12 +11,12 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Shadevane">
   <meta property="og:title" content="Shadevane — steer a live Blender session from your AI agent">
-  <meta property="og:description" content="Open-source MCP server for Blender. 28 tools, zero dependencies, localhost-only.">
+  <meta property="og:description" content="Open-source MCP server for Blender. 29 tools, zero dependencies, localhost-only.">
   <meta property="og:url" content="https://zainabid734.github.io/shadevane/">
   <meta property="og:image" content="https://zainabid734.github.io/shadevane/assets/medieval-village-refined.webp">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Shadevane — steer a live Blender session from your AI agent">
-  <meta name="twitter:description" content="Open-source MCP server for Blender. 28 tools, zero dependencies, localhost-only.">
+  <meta name="twitter:description" content="Open-source MCP server for Blender. 29 tools, zero dependencies, localhost-only.">
   <meta name="twitter:image" content="https://zainabid734.github.io/shadevane/assets/medieval-village-refined.webp">
 
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -104,9 +104,9 @@
         </div>
 
         <ul class="specs">
-          <li><b>28</b><span>tools</span></li>
+          <li><b>29</b><span>tools</span></li>
           <li><b>0</b><span>dependencies</span></li>
-          <li><b>52</b><span>end-to-end checks</span></li>
+          <li><b>54</b><span>end-to-end checks</span></li>
           <li><b>MIT</b><span>license</span></li>
         </ul>
       </div>
@@ -231,7 +231,7 @@
 
                   <rect x="20" y="118" width="520" height="58" fill="none" stroke="#181510" stroke-width="1.2"/>
                   <text x="38" y="142" font-size="14.5" font-weight="600" fill="#181510">shadevane_mcp_server.py</text>
-                  <text x="38" y="160" font-size="11.5" fill="#443f34">one file · pure Python stdlib · 28 tools</text>
+                  <text x="38" y="160" font-size="11.5" fill="#443f34">one file · pure Python stdlib · 29 tools</text>
 
                   <rect x="20" y="210" width="520" height="58" fill="none" stroke="#181510" stroke-width="1.2"/>
                   <text x="38" y="234" font-size="14.5" font-weight="600" fill="#181510">Shadevane add-on</text>
@@ -273,7 +273,7 @@
         <header class="section-head split reveal">
           <div>
             <span class="folio">03 / The toolbox</span>
-            <h2>Twenty-eight tools, one loop.</h2>
+            <h2>Twenty-nine tools, one loop.</h2>
           </div>
           <p class="margin-note">
             High-level tools for the things agents do constantly, and one escape hatch for everything
@@ -312,12 +312,13 @@
             </dl>
           </div>
           <div class="tool-group">
-            <h3>Stage, render &amp; motion <span>7</span></h3>
+            <h3>Stage, render &amp; motion <span>8</span></h3>
             <dl>
               <div><dt>create_camera</dt><dd>Camera aimed via look_at or rotation, with focal length</dd></div>
               <div><dt>set_render_settings</dt><dd>Engine, resolution, samples, transparency, frames, world</dd></div>
               <div><dt>render_image</dt><dd>Still render; include_image returns the picture to the model</dd></div>
-              <div><dt>render_multiview</dt><dd>Up to 7 angles in one call with inline image blocks</dd></div>
+              <div><dt>render_multiview</dt><dd>Up to 7 angles in one call &mdash; separate images or one labelled contact sheet</dd></div>
+              <div><dt>compare_renders</dt><dd>Labelled before/after side-by-side PNG to judge a fix</dd></div>
               <div><dt>render_turntable</dt><dd>Orbit MP4 encoded by Blender&rsquo;s built-in FFmpeg, plus a poster still</dd></div>
               <div><dt>keyframe_object</dt><dd>Key location, rotation or scale at any frame; bezier, linear or constant</dd></div>
               <div><dt>get_viewport_screenshot</dt><dd>What you see in the 3D viewport (GUI mode)</dd></div>
@@ -574,7 +575,7 @@ tool_timeout_sec = 900</pre>
             <details>
               <summary>Does it work with Blender 4.x or 5.x?</summary>
               <p>
-                Blender 3.6 and newer is supported. CI runs the full 52-check end-to-end suite on Blender
+                Blender 3.6 and newer is supported. CI runs the full 54-check end-to-end suite on Blender
                 4.0.2, 4.2.3, 4.5.0 and 5.0.1. In headless environments use Cycles — EEVEE needs an
                 OpenGL context.
               </p>

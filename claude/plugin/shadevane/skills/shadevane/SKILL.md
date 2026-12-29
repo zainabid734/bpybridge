@@ -14,7 +14,7 @@ and the user may have their own work open — treat the scene as shared and hand
 Use the `shadevane` MCP tools when they are available (names: `get_scene_info`, `run_python`,
 `create_primitive`, `modify_object`, `delete_objects`, `create_material`, `assign_material`,
 `add_modifier`, `create_camera`, `add_light`, `set_render_settings`, `render_image`,
-`render_multiview`, `render_turntable`, `keyframe_object`, `get_viewport_screenshot`, `export_scene`, `import_scene`, `save_blend`,
+`render_multiview`, `compare_renders`, `render_turntable`, `keyframe_object`, `get_viewport_screenshot`, `export_scene`, `import_scene`, `save_blend`,
 `select_objects`, `create_checkpoint`, `list_checkpoints`, `get_request_history`,
 `validate_scene`, `scatter_objects`, `build_material`, `set_atmosphere`, `ping`).
 
@@ -23,7 +23,7 @@ this `SKILL.md`):
 
 ```bash
 python scripts/shadevane_cli.py check            # connection + scene summary
-python scripts/shadevane_cli.py tools            # list the 28 tools
+python scripts/shadevane_cli.py tools            # list the 29 tools
 python scripts/shadevane_cli.py schema <tool>    # full parameter schema
 python scripts/shadevane_cli.py scene --detail summary
 python scripts/shadevane_cli.py call <tool> '{"json": "args"}'
@@ -110,7 +110,7 @@ inspect → plan / approval → checkpoint → build with high-level tools
 
 ## 5. When to use `run_python`
 
-The 27 high-level tools cover most modelling; `run_python` is the escape hatch for anything custom.
+The 28 high-level tools cover most modelling; `run_python` is the escape hatch for anything custom.
 Pre-defined globals: `bpy`, `bmesh`, `mathutils`, `Vector`, `Euler`, `Matrix`, `math`, `json`,
 `random`, `os`, `time`. Capture output with `print()`; assign a JSON-serialisable value to
 `result = …` to return structured data. Each call gets a fresh namespace; the scene is the persistent state.
@@ -159,7 +159,7 @@ exported/saved files are (full paths), and anything you noticed but didn't touch
 
 Read these when you need exact parameters or recipes (they sit next to this `SKILL.md`):
 
-- `references/tool-cookbook.md` — copy-paste JSON arguments for all 28 tools
+- `references/tool-cookbook.md` — copy-paste JSON arguments for all 29 tools
 - `references/advanced-tools.md` — validate_scene, scatter_objects, build_material, set_atmosphere recipes
 - `references/visual-inspection.md` — multi-angle feedback loop, defect checklist, multiview recipes
 - `references/environment-composition.md` — spatial planning, layers, scale anchors, room/street/vegetation recipes

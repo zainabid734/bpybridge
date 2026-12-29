@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **`render_multiview(layout="sheet")`** — composites the rendered views into one labelled
+  contact-sheet PNG (`columns`, optional `cell_size` cell width) alongside the individual files, so
+  `include_image=true` returns a single image block instead of one per view. The default
+  `layout="separate"` behaviour is unchanged.
+- **`compare_renders`** — builds a labelled side-by-side before/after PNG from two image files
+  (`before`, `after`, optional `labels`, `cell_size`); returns the path and, with `include_image=true`,
+  the image itself. Read-only in `get_request_history`.
 - **`render_turntable`** — renders an orbiting camera move around the visible meshes (or a `target`)
   and encodes an MP4 with Blender's built-in FFmpeg output (no external tools): `frames`, `fps`,
   `angle` (360° = seamless loop), `elevation`, `target`, `distance`, resolution, samples and engine
@@ -17,13 +24,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **`keyframe_object`** — inserts or deletes a keyframe on an object's `location`, `rotation_euler`
   (degrees; a single number rotates about Z) or `scale` (a single number is uniform) at any frame,
   with `BEZIER` / `LINEAR` / `CONSTANT` interpolation; handles both legacy and layered (4.4+) actions.
-- End-to-end suite expanded from 48 to **52** checks (keyframe insert/interpolate/delete, turntable
-  MP4 output with the exact requested filename, scene-state restoration, parameter validation).
+- End-to-end suite expanded from 48 to **54** checks (keyframe insert/interpolate/delete, turntable
+  MP4 output with the exact requested filename, scene-state restoration, parameter validation,
+  contact-sheet layout with a single image block and `cell_size`, `compare_renders` output and
+  validation).
 - `render_turntable` is treated as read-only in `get_request_history` (like `render_multiview`).
 
 ### Changed
 
-- Docs, skill, prompt templates and the landing page updated for **28 tools**; the turntable prompt
+- Docs, skill, prompt templates and the landing page updated for **29 tools**; the turntable prompt
   template now uses `render_turntable` / `keyframe_object` instead of raw `run_python` keyframes.
 - README roadmap: `render_turntable` + `keyframe_object` shipped; README roadmap rewritten into a
   prioritised plan (v0.6 showcase tools, reliability, trust & distribution, later / not planned).

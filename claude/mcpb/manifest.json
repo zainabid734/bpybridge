@@ -106,6 +106,10 @@
       "description": "Insert or delete a keyframe on an object's location, rotation_euler (degrees) or scale at a given frame, with BEZIER / LINEAR / CONSTANT interpolation."
     },
     {
+      "name": "compare_renders",
+      "description": "Build a labelled side-by-side before/after PNG from two image files (e.g."
+    },
+    {
       "name": "create_checkpoint",
       "description": "Save a .blend snapshot copy of the current scene without changing the open file."
     },

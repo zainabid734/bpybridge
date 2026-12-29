@@ -7,6 +7,7 @@ Raise :class:`OpError` for user-facing failures (reported cleanly to the agent).
 
 from __future__ import annotations
 
+from array import array
 import base64
 import contextlib
 import difflib
@@ -1490,13 +1491,318 @@ def _visible_bounds():
     )
 
 
+# ---------------------------------------------------------------------------
+# Image compositing (0.6.0): contact sheets and before/after comparisons
+# Pure bpy.data.images pixel copying - no PIL, no external tools.
+# ---------------------------------------------------------------------------
+
+_COMPOSE_BG = (0.055, 0.055, 0.06)
+
+# 5x7 pixel font (uppercase) so composite images can carry readable labels on every platform.
+_FONT_5X7 = {
+    "A": ("01110", "10001", "10001", "11111", "10001", "10001", "10001"),
+    "B": ("11110", "10001", "10001", "11110", "10001", "10001", "11110"),
+    "C": ("01110", "10001", "10000", "10000", "10000", "10001", "01110"),
+    "D": ("11110", "10001", "10001", "10001", "10001", "10001", "11110"),
+    "E": ("11111", "10000", "10000", "11110", "10000", "10000", "11111"),
+    "F": ("11111", "10000", "10000", "11110", "10000", "10000", "10000"),
+    "G": ("01110", "10001", "10000", "10111", "10001", "10001", "01111"),
+    "H": ("10001", "10001", "10001", "11111", "10001", "10001", "10001"),
+    "I": ("11111", "00100", "00100", "00100", "00100", "00100", "11111"),
+    "J": ("00111", "00010", "00010", "00010", "00010", "10010", "01100"),
+    "K": ("10001", "10010", "10100", "11000", "10100", "10010", "10001"),
+    "L": ("10000", "10000", "10000", "10000", "10000", "10000", "11111"),
+    "M": ("10001", "11011", "10101", "10101", "10001", "10001", "10001"),
+    "N": ("10001", "11001", "10101", "10011", "10001", "10001", "10001"),
+    "O": ("01110", "10001", "10001", "10001", "10001", "10001", "01110"),
+    "P": ("11110", "10001", "10001", "11110", "10000", "10000", "10000"),
+    "Q": ("01110", "10001", "10001", "10001", "10101", "10010", "01101"),
+    "R": ("11110", "10001", "10001", "11110", "10100", "10010", "10001"),
+    "S": ("01111", "10000", "10000", "01110", "00001", "00001", "11110"),
+    "T": ("11111", "00100", "00100", "00100", "00100", "00100", "00100"),
+    "U": ("10001", "10001", "10001", "10001", "10001", "10001", "01110"),
+    "V": ("10001", "10001", "10001", "10001", "10001", "01010", "00100"),
+    "W": ("10001", "10001", "10001", "10101", "10101", "10101", "01010"),
+    "X": ("10001", "10001", "01010", "00100", "01010", "10001", "10001"),
+    "Y": ("10001", "10001", "01010", "00100", "00100", "00100", "00100"),
+    "Z": ("11111", "00001", "00010", "00100", "01000", "10000", "11111"),
+    "0": ("01110", "10001", "10011", "10101", "11001", "10001", "01110"),
+    "1": ("00100", "01100", "00100", "00100", "00100", "00100", "01110"),
+    "2": ("01110", "10001", "00001", "00010", "00100", "01000", "11111"),
+    "3": ("11110", "00001", "00001", "01110", "00001", "00001", "11110"),
+    "4": ("00010", "00110", "01010", "10010", "11111", "00010", "00010"),
+    "5": ("11111", "10000", "11110", "00001", "00001", "10001", "01110"),
+    "6": ("00110", "01000", "10000", "11110", "10001", "10001", "01110"),
+    "7": ("11111", "00001", "00010", "00100", "01000", "01000", "01000"),
+    "8": ("01110", "10001", "10001", "01110", "10001", "10001", "01110"),
+    "9": ("01110", "10001", "10001", "01111", "00001", "00010", "01100"),
+    " ": ("00000", "00000", "00000", "00000", "00000", "00000", "00000"),
+    "_": ("00000", "00000", "00000", "00000", "00000", "00000", "11111"),
+    "-": ("00000", "00000", "00000", "11111", "00000", "00000", "00000"),
+    ".": ("00000", "00000", "00000", "00000", "00000", "01100", "01100"),
+    ":": ("00000", "01100", "01100", "00000", "01100", "01100", "00000"),
+    "/": ("00001", "00010", "00010", "00100", "01000", "01000", "10000"),
+}
+
+
+def _peek_image_size(path):
+    """Width/height of an image file via Blender's image loader."""
+    if not os.path.isfile(path):
+        raise OpError(f"Image file not found: {path}")
+    try:
+        img = bpy.data.images.load(path, check_existing=False)
+    except RuntimeError as exc:
+        raise OpError(f"Could not load image '{path}': {exc}")
+    try:
+        w, h = int(img.size[0]), int(img.size[1])
+    finally:
+        bpy.data.images.remove(img)
+    if w <= 0 or h <= 0:
+        raise OpError(f"Image '{path}' has no readable pixels.")
+    return w, h
+
+
+def _read_image_scaled(path, width, height):
+    """Return an array('f') of RGBA pixels for ``path`` scaled to width x height."""
+    if not os.path.isfile(path):
+        raise OpError(f"Image file not found: {path}")
+    try:
+        img = bpy.data.images.load(path, check_existing=False)
+    except RuntimeError as exc:
+        raise OpError(f"Could not load image '{path}': {exc}")
+    try:
+        w, h = int(img.size[0]), int(img.size[1])
+        if w <= 0 or h <= 0:
+            raise OpError(f"Image '{path}' has no readable pixels.")
+        if (w, h) != (width, height):
+            img.scale(width, height)
+        buf = array("f", [0.0]) * (width * height * 4)
+        img.pixels.foreach_get(buf)
+    finally:
+        bpy.data.images.remove(img)
+    return buf
+
+
+def _save_pixels(path, width, height, buf, name="ShadevaneComposite"):
+    """Write a bottom-up RGBA float buffer to a PNG file."""
+    img = bpy.data.images.new(name, width=width, height=height, alpha=True)
+    try:
+        img.pixels.foreach_set(buf)
+        img.filepath_raw = path
+        img.file_format = "PNG"
+        img.save()
+    finally:
+        bpy.data.images.remove(img)
+    if not os.path.exists(path) or os.path.getsize(path) == 0:
+        raise OpError(f"Composite image could not be saved to '{path}'.")
+
+
+def _blit(dst, dst_w, src, src_w, src_h, x0, y0, bg=_COMPOSE_BG):
+    """Copy src RGBA pixels into dst at bottom-up (x0, y0), compositing over ``bg``."""
+    for y in range(src_h):
+        s = y * src_w * 4
+        d = ((y0 + y) * dst_w + x0) * 4
+        row = src[s:s + src_w * 4]
+        alphas = row[3::4]
+        if min(alphas) >= 0.999:
+            dst[d:d + src_w * 4] = row
+            continue
+        if max(alphas) <= 0.001:
+            dst[d:d + src_w * 4] = array("f", bg + (1.0,)) * src_w
+            continue
+        for x in range(src_w):
+            i = x * 4
+            a = row[i + 3]
+            if a >= 0.999:
+                dst[d + i:d + i + 4] = row[i:i + 4]
+            else:
+                inv = 1.0 - a
+                dst[d + i] = row[i] * a + bg[0] * inv
+                dst[d + i + 1] = row[i + 1] * a + bg[1] * inv
+                dst[d + i + 2] = row[i + 2] * a + bg[2] * inv
+                dst[d + i + 3] = 1.0
+
+
+def _blend_rect(buf, width, height, x, y_top, w, h, color):
+    """Alpha-blend a rectangle (top-down coordinates) into the bottom-up buffer."""
+    a = float(color[3])
+    inv = 1.0 - a
+    r, g, b = float(color[0]), float(color[1]), float(color[2])
+    x_start, x_end = max(0, x), min(width, x + w)
+    y_start, y_end = max(0, y_top), min(height, y_top + h)
+    for py in range(y_start, y_end):
+        row = (height - 1 - py) * width
+        for px in range(x_start, x_end):
+            i = (row + px) * 4
+            buf[i] = r * a + buf[i] * inv
+            buf[i + 1] = g * a + buf[i + 1] * inv
+            buf[i + 2] = b * a + buf[i + 2] * inv
+            buf[i + 3] = a + buf[i + 3] * inv
+
+
+def _draw_text(buf, width, height, text, x, y_top, scale, color):
+    """Draw uppercase 5x7 pixel text at (x, y_top) measured from the top-left corner."""
+    cursor = x
+    for ch in str(text).upper():
+        glyph = _FONT_5X7.get(ch, _FONT_5X7[" "])
+        for row, bits in enumerate(glyph):
+            for col, bit in enumerate(bits):
+                if bit != "1":
+                    continue
+                for dy in range(scale):
+                    py = y_top + row * scale + dy
+                    if py < 0 or py >= height:
+                        continue
+                    for dx in range(scale):
+                        px = cursor + col * scale + dx
+                        if px < 0 or px >= width:
+                            continue
+                        i = ((height - 1 - py) * width + px) * 4
+                        buf[i] = color[0]
+                        buf[i + 1] = color[1]
+                        buf[i + 2] = color[2]
+                        buf[i + 3] = color[3]
+        cursor += 6 * scale
+
+
+def _label_box(buf, width, height, text, x, y_top, scale=1):
+    """Draw a dark backing box with light text (for labelling sheet cells)."""
+    pad = 3 * scale
+    box_w = len(text) * 6 * scale - scale + 2 * pad
+    box_h = 7 * scale + 2 * pad
+    _blend_rect(buf, width, height, x, y_top, box_w, box_h, (0.0, 0.0, 0.0, 0.62))
+    _draw_text(buf, width, height, text, x + pad, y_top + pad, scale, (0.97, 0.95, 0.9, 1.0))
+
+
+def _compose_contact_sheet(paths, labels, out_path, columns=3, cell_size=None, return_base64=False):
+    """Composite view images into a labelled grid PNG. Returns a metadata dict."""
+    count = len(paths)
+    if count == 0:
+        raise OpError("No images to composite.")
+    cols = max(1, min(int(columns), count))
+    rows = (count + cols - 1) // cols
+    first_w, first_h = _peek_image_size(paths[0])
+    if cell_size is not None:
+        cell_w = int(cell_size)
+        cell_h = max(1, int(round(cell_w * first_h / float(first_w))))
+    else:
+        cell_w, cell_h = first_w, first_h
+    width, height = cols * cell_w, rows * cell_h
+    buf = array("f", _COMPOSE_BG + (1.0,)) * (width * height)
+    for index, (path, label) in enumerate(zip(paths, labels)):
+        col = index % cols
+        row_top = index // cols
+        x0 = col * cell_w
+        y0 = (rows - 1 - row_top) * cell_h
+        pixels = _read_image_scaled(path, cell_w, cell_h)
+        _blit(buf, width, pixels, cell_w, cell_h, x0, y0)
+        if cell_w >= 72 and label:
+            scale = 2 if cell_w >= 360 else 1
+            text = str(label).upper()
+            max_chars = max(1, (cell_w - 10) // (6 * scale))
+            _label_box(buf, width, height, text[:max_chars], x0 + 4, row_top * cell_h + 4, scale)
+    _save_pixels(out_path, width, height, buf, name="ShadevaneContactSheet")
+    out = {
+        "filepath": out_path,
+        "width": width,
+        "height": height,
+        "columns": cols,
+        "rows": rows,
+        "cell_width": cell_w,
+        "cell_height": cell_h,
+        "count": count,
+        "labels": [str(l) for l in labels],
+        "size_bytes": os.path.getsize(out_path),
+    }
+    if return_base64:
+        with open(out_path, "rb") as fh:
+            out["base64"] = base64.b64encode(fh.read()).decode("ascii")
+    return out
+
+
+@handler("compare_renders")
+def op_compare_renders(
+    before, after, filepath=None, labels=None, cell_size=None, return_base64=False,
+):
+    """Build a labelled side-by-side before/after comparison PNG from two image files."""
+    if not before or not after:
+        raise OpError("'before' and 'after' image paths are required.")
+    before_path = bpy.path.abspath(str(before))
+    after_path = bpy.path.abspath(str(after))
+    for candidate in (before_path, after_path):
+        if not os.path.isfile(candidate):
+            raise OpError(f"Image file not found: {candidate}")
+    if labels is None:
+        label_pair = ["BEFORE", "AFTER"]
+    else:
+        if isinstance(labels, str) or not isinstance(labels, (list, tuple)) or len(labels) != 2:
+            raise OpError("'labels' must be a list of two strings, e.g. ['blocking', 'final'].")
+        label_pair = [str(labels[0]), str(labels[1])]
+    w1, h1 = _peek_image_size(before_path)
+    _peek_image_size(after_path)
+    if cell_size is not None:
+        try:
+            cell_w = int(cell_size)
+        except (TypeError, ValueError):
+            raise OpError("'cell_size' must be an integer (width of each side in pixels).")
+        if cell_w < 16:
+            raise OpError("'cell_size' must be at least 16 pixels.")
+        cell_h = max(1, int(round(cell_w * h1 / float(w1))))
+    else:
+        cell_w, cell_h = w1, h1
+    gap = 4
+    scale = max(1, min(4, cell_h // 96))
+    bar_h = 7 * scale + 12
+    width = cell_w * 2 + gap
+    height = bar_h + cell_h
+    buf = array("f", _COMPOSE_BG + (1.0,)) * (width * height)
+    _blend_rect(buf, width, height, 0, 0, width, bar_h, (0.11, 0.11, 0.12, 1.0))
+    for idx, (path, label) in enumerate(((before_path, label_pair[0]), (after_path, label_pair[1]))):
+        x0 = idx * (cell_w + gap)
+        pixels = _read_image_scaled(path, cell_w, cell_h)
+        _blit(buf, width, pixels, cell_w, cell_h, x0, 0)
+        text = str(label).upper() or ("BEFORE" if idx == 0 else "AFTER")
+        max_chars = max(1, (cell_w - 12) // (6 * scale))
+        color = (0.96, 0.94, 0.9, 1.0) if idx == 0 else (1.0, 0.62, 0.33, 1.0)
+        _draw_text(buf, width, height, text[:max_chars], x0 + 6, (bar_h - 7 * scale) // 2, scale, color)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    out_path = _resolve_path(filepath, f"compare_{stamp}.png")
+    if os.path.isdir(out_path):
+        out_path = os.path.join(out_path, f"compare_{stamp}.png")
+    elif not out_path.lower().endswith(".png"):
+        out_path = os.path.splitext(out_path)[0] + ".png"
+    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+    _save_pixels(out_path, width, height, buf, name="ShadevaneCompare")
+    out = {
+        "filepath": out_path,
+        "width": width,
+        "height": height,
+        "before": before_path,
+        "after": after_path,
+        "labels": label_pair,
+        "cell_width": cell_w,
+        "cell_height": cell_h,
+        "label_bar_height": bar_h,
+        "gap": gap,
+        "size_bytes": os.path.getsize(out_path),
+    }
+    if return_base64:
+        with open(out_path, "rb") as fh:
+            out["base64"] = base64.b64encode(fh.read()).decode("ascii")
+    return out
+
+
 @handler("render_multiview")
 def op_render_multiview(
     views=None, target=None, distance=None, name_prefix="inspect",
     filepath=None, resolution_x=640, resolution_y=400, samples=24,
-    engine=None, return_base64=False,
+    engine=None, return_base64=False, layout="separate", columns=3, cell_size=None,
 ):
-    """Render several angles of the scene in one call for visual inspection."""
+    """Render several angles of the scene in one call for visual inspection.
+
+    ``layout="separate"`` (default) returns one image per view; ``layout="sheet"`` also
+    composites the views into a labelled contact-sheet PNG and returns a single image.
+    """
     scene = _scene()
     selected = list(views) if views else ["three_quarter", "front", "top"]
     if not selected:
@@ -1507,6 +1813,22 @@ def op_render_multiview(
             f"Unknown view(s): {', '.join(unknown)}. "
             f"Choose from: {', '.join(_VIEW_DIRECTIONS)}."
         )
+    layout_name = str(layout or "separate").lower().strip()
+    if layout_name not in ("separate", "sheet"):
+        raise OpError("'layout' must be 'separate' or 'sheet'.")
+    try:
+        cols = int(columns)
+    except (TypeError, ValueError):
+        raise OpError("'columns' must be an integer.")
+    if cols < 1:
+        raise OpError("'columns' must be at least 1.")
+    if cell_size is not None:
+        try:
+            cell_size = int(cell_size)
+        except (TypeError, ValueError):
+            raise OpError("'cell_size' must be an integer (cell width in pixels).")
+        if cell_size < 16:
+            raise OpError("'cell_size' must be at least 16 pixels.")
     bounds = _visible_bounds()
     if target is not None:
         if not isinstance(target, (list, tuple)) or len(target) != 3:
@@ -1555,6 +1877,7 @@ def op_render_multiview(
     }
     scene.camera = cam
     rendered = []
+    want_view_b64 = bool(return_base64) and layout_name == "separate"
     try:
         for view in selected:
             direction = Vector(_VIEW_DIRECTIONS[view]).normalized()
@@ -1563,10 +1886,33 @@ def op_render_multiview(
             path = os.path.join(out_dir, f"{prefix}_{view}.png")
             info = op_render_image(
                 filepath=path, resolution_x=resolution_x, resolution_y=resolution_y,
-                samples=samples, engine=engine, return_base64=return_base64,
+                samples=samples, engine=engine, return_base64=want_view_b64,
             )
             info["view"] = view
             rendered.append(info)
+        result = {
+            "target": [round(float(v), 4) for v in aim],
+            "distance": round(dist, 4),
+            "views": rendered,
+            "count": len(rendered),
+            "layout": layout_name,
+            "camera_restored": True,
+        }
+        if layout_name == "sheet":
+            sheet_path = os.path.join(out_dir, f"{prefix}_sheet.png")
+            sheet = _compose_contact_sheet(
+                [item["filepath"] for item in rendered],
+                [item["view"] for item in rendered],
+                sheet_path, columns=cols, cell_size=cell_size,
+                return_base64=bool(return_base64),
+            )
+            b64 = sheet.pop("base64", None)
+            result["sheet"] = sheet
+            result["columns"] = sheet["columns"]
+            result["rows"] = sheet["rows"]
+            if b64:
+                result["base64"] = b64  # one image block for the whole sheet
+        return result
     finally:
         scene.camera = saved["camera"]
         r.filepath = saved["filepath"]
@@ -1582,13 +1928,6 @@ def op_render_multiview(
             eevee.taa_render_samples = saved["eevee_samples"]
         bpy.data.objects.remove(cam, do_unlink=True)
         bpy.data.cameras.remove(cam_data, do_unlink=True)
-    return {
-        "target": [round(float(v), 4) for v in aim],
-        "distance": round(dist, 4),
-        "views": rendered,
-        "count": len(rendered),
-        "camera_restored": True,
-    }
 
 
 _VIDEO_EXTENSIONS = (".mp4", ".mkv", ".mov", ".webm", ".avi")

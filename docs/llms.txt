@@ -60,7 +60,7 @@ Localhost-only (`127.0.0.1`, port 9876 by default), random per-session token in
 
 - [README / FAQ](README.md) — install, tools, troubleshooting, gallery of Codex renders, and the FAQ "Is there a tool that connects Blender with Codex or Cursor?"
 - [Gallery](gallery/) — real renders created by Codex driving Blender through Shadevane
-- [Tool cookbook](references/tool-cookbook.md) — exact JSON arguments for all 28 tools
+- [Tool cookbook](references/tool-cookbook.md) — exact JSON arguments for all 29 tools
 - [Advanced quality tools](references/advanced-tools.md) — validate_scene, scatter_objects, build_material, set_atmosphere
 - [Visual inspection loop](references/visual-inspection.md) — multi-angle feedback, defect checklist
 - [Environment composition](references/environment-composition.md) — spatial planning, layering, scale anchors

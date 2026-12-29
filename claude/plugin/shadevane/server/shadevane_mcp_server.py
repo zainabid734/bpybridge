@@ -516,7 +516,9 @@ TOOLS = [
             "Render the current scene from several angles in one call for visual inspection "
             "(default: three_quarter, front, top). Automatically frames visible mesh objects "
             "with a temporary camera, then restores the original camera and render settings. "
-            "Set include_image=true to receive every view as an image block."
+            "layout='separate' (default) returns one image block per view; layout='sheet' composites "
+            "the views into a labelled contact-sheet PNG (columns, cell_size) and returns a single "
+            "image block. Set include_image=true to receive the image(s)."
         ),
         "inputSchema": {
             "type": "object",
@@ -526,6 +528,9 @@ TOOLS = [
                     "items": {"type": "string", "enum": ["three_quarter", "front", "back", "right", "left", "top", "bottom"]},
                     "description": "Angles to render (default ['three_quarter', 'front', 'top']).",
                 },
+                "layout": {"type": "string", "enum": ["separate", "sheet"], "description": "'separate' = one image per view (default); 'sheet' = one labelled contact-sheet PNG plus the individual files."},
+                "columns": {"type": "integer", "minimum": 1, "maximum": 7, "description": "Grid columns for layout='sheet' (default 3; clamped to the number of views)."},
+                "cell_size": {"type": "integer", "minimum": 16, "description": "Cell width in pixels for layout='sheet' (default: rendered width; height follows the render aspect ratio)."},
                 "target": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "World point [x, y, z] to aim at; defaults to the bounding-box centre of visible meshes."},
                 "distance": {"type": "number", "minimum": 0.1, "description": "Camera distance in metres; defaults to ~1.4x the scene diagonal."},
                 "name_prefix": {"type": "string", "description": "Filename prefix when 'filepath' is omitted (default 'inspect_<timestamp>')."},
@@ -534,7 +539,7 @@ TOOLS = [
                 "resolution_y": {"type": "integer", "minimum": 1},
                 "samples": {"type": "integer", "minimum": 1},
                 "engine": {"type": "string", "description": "'CYCLES', 'EEVEE' or 'WORKBENCH'."},
-                "include_image": {"type": "boolean", "description": "Also return all rendered views as image blocks (default false)."},
+                "include_image": {"type": "boolean", "description": "Also return the rendered image(s) as image blocks (one per view, or one sheet for layout='sheet')."},
             },
         },
         "timeout": 600,
@@ -587,6 +592,27 @@ TOOLS = [
                 "value": {"description": "Value to keyframe: [x, y, z] (rotation in degrees). A single number works for scale (uniform) and rotation_euler (rotation about Z, degrees). Not needed when delete=true."},
                 "interpolation": {"type": "string", "enum": ["BEZIER", "LINEAR", "CONSTANT"], "description": "Interpolation from this keyframe to the next (default 'BEZIER')."},
                 "delete": {"type": "boolean", "description": "Delete the keyframe at 'frame' instead of inserting (default false)."},
+            },
+        },
+    },
+    {
+        "name": "compare_renders",
+        "description": (
+            "Build a labelled side-by-side before/after PNG from two image files (e.g. an earlier "
+            "preview and the fixed render) so you can judge the change in one image. Both sides are "
+            "scaled to the same size; returns the PNG path, and with include_image=true the image itself."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["before", "after"],
+            "properties": {
+                "before": {"type": "string", "description": "Path to the 'before' image (PNG/JPEG)."},
+                "after": {"type": "string", "description": "Path to the 'after' image (PNG/JPEG)."},
+                "filepath": {"type": "string", "description": "Output PNG path, or a directory; default is a timestamped PNG in the bridge output folder."},
+                "labels": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 2, "description": "Two labels drawn above the images (default ['BEFORE', 'AFTER'])."},
+                "cell_size": {"type": "integer", "minimum": 16, "description": "Width of each side in pixels (default: width of the 'before' image)."},
+                "include_image": {"type": "boolean", "description": "Also return the comparison image as an image block (default false)."},
+                "timeout": {"type": "number", "description": "Seconds to wait (default 120)."},
             },
         },
     },
@@ -736,11 +762,12 @@ INSTRUCTIONS = (
     "You control a live Blender session through these tools. Start with get_scene_info to see what exists. "
     "Prefer the high-level tools (create_primitive, modify_object, add_modifier, create_material, "
     "build_material, assign_material, scatter_objects, create_camera, add_light, set_render_settings, "
-    "set_atmosphere, render_image, render_multiview, render_turntable, keyframe_object) and use "
+    "set_atmosphere, render_image, render_multiview, render_turntable, keyframe_object, compare_renders) and use "
     "run_python for anything custom "
     "(procedural meshes with bmesh, geometry nodes, drivers, ...). "
     "For complex builds: create_checkpoint before big edits, validate_scene to catch floating/clipping "
-    "geometry, render_multiview(include_image=true) to inspect several angles, then fix what you see. "
+    "geometry, render_multiview(include_image=true) to inspect several angles (layout='sheet' gives one "
+    "contact-sheet image), compare_renders(before, after) to judge a fix, then fix what you see. "
     "Units are metres, rotations are in degrees, colours are hex strings like '#ff8800' or linear RGB lists. "
     "Relative file paths are written to the bridge's output folder; absolute paths are used as-is. "
     "Errors come back as tool results with isError=true - read them and adjust. "
@@ -789,7 +816,7 @@ def handle_tool_call(params):
         return _tool_error("Tool 'arguments' must be an object.")
     args = dict(args)
     timeout = args.pop("timeout", None) or spec.get("timeout") or DEFAULT_TIMEOUT
-    if name in ("render_image", "render_multiview", "render_turntable"):
+    if name in ("render_image", "render_multiview", "render_turntable", "compare_renders"):
         include_image = bool(args.pop("include_image", False))
         if include_image:
             args["return_base64"] = True

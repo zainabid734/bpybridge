@@ -1,6 +1,6 @@
 # Tool cookbook
 
-Exact call shapes for all 28 `shadevane` MCP tools. Use these when you want a reliable starting
+Exact call shapes for all 29 `shadevane` MCP tools. Use these when you want a reliable starting
 point instead of guessing parameter names. In Claude/Codex the tools are called directly; with the
 CLI fallback the same JSON goes into `python scripts/shadevane_cli.py call <tool> '<json>'`.
 
@@ -123,6 +123,18 @@ Other knobs: `alpha`, `sheen`, `specular`. Then assign:
  "samples": 16, "engine": "CYCLES", "include_image": true, "filepath": "C:/tmp/preview"}
 // angles: three_quarter | front | back | right | left | top | bottom
 // optional: "target": [0, 0, 1], "distance": 6
+// contact sheet: one labelled grid image + ONE image block (individual PNGs still saved)
+{"views": ["three_quarter", "front", "right", "top"], "layout": "sheet", "columns": 2,
+ "resolution_x": 640, "resolution_y": 400, "samples": 16, "include_image": true,
+ "filepath": "C:/tmp/preview"}
+// optional: "cell_size": 480 (cell width in px; height follows the render aspect ratio)
+```
+
+```json
+// compare_renders — labelled side-by-side before/after PNG from two image files
+{"before": "C:/tmp/preview_front.png", "after": "C:/tmp/fixed_front.png",
+ "labels": ["blocking", "fixed"], "include_image": true, "filepath": "C:/tmp/compare.png"}
+// optional: "cell_size": 480 (width of each side; both sides are scaled to the same size)
 ```
 
 The temporary inspection camera is deleted and the original camera + render settings are restored.

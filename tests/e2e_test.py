@@ -212,7 +212,7 @@ def main(argv=None):
             "create_material", "assign_material", "add_modifier", "create_camera", "add_light",
             "set_render_settings", "render_image", "get_viewport_screenshot", "export_scene",
             "import_scene", "save_blend", "select_objects", "ping",
-            "render_multiview", "render_turntable", "keyframe_object", "create_checkpoint",
+            "render_multiview", "render_turntable", "keyframe_object", "compare_renders", "create_checkpoint",
             "list_checkpoints", "get_request_history",
             "validate_scene", "scatter_objects", "build_material", "set_atmosphere",
         }
@@ -422,6 +422,76 @@ def main(argv=None):
         return f"2 angles, {len(out['images'])} image blocks, camera restored"
 
     check("render_multiview renders several angles with image blocks", t_render_multiview)
+
+    def t_render_multiview_sheet():
+        out = tool("render_multiview", {
+            "views": ["front", "top"], "resolution_x": 96, "resolution_y": 64, "samples": 4,
+            "layout": "sheet", "columns": 2, "include_image": True, "filepath": str(work / "grid"),
+        })
+        assert not out["is_error"], out["text"][:400]
+        data = jdata(out)
+        assert data["layout"] == "sheet" and data["count"] == 2, data
+        sheet = data["sheet"]
+        assert sheet["columns"] == 2 and sheet["rows"] == 1, sheet
+        assert sheet["width"] == 2 * 96 and sheet["height"] == 64, sheet
+        assert sheet["cell_width"] == 96 and sheet["cell_height"] == 64, sheet
+        sheet_path = Path(sheet["filepath"])
+        assert sheet_path.exists() and sheet_path.name == "grid_sheet.png", sheet
+        assert len(out["images"]) == 1, f"expected 1 sheet image block, got {len(out['images'])}"
+        assert "base64" not in data and "base64" not in sheet, "base64 should be moved into an image block"
+        for item in data["views"]:
+            assert Path(item["filepath"]).exists() and "base64" not in item, item
+        # cell_size scales the grid; 3 views over 2 columns -> 2 rows of 48x32 cells
+        data2 = jdata(tool("render_multiview", {
+            "views": ["front", "top", "three_quarter"], "resolution_x": 96, "resolution_y": 64, "samples": 4,
+            "layout": "sheet", "columns": 2, "cell_size": 48, "filepath": str(work / "grid_small"),
+        }))
+        s2 = data2["sheet"]
+        assert s2["columns"] == 2 and s2["rows"] == 2, s2
+        assert s2["width"] == 96 and s2["height"] == 64, s2
+        assert s2["cell_width"] == 48 and s2["cell_height"] == 32, s2
+        # default layout still separate: one image block per view
+        out3 = tool("render_multiview", {
+            "views": ["front", "top"], "resolution_x": 96, "resolution_y": 64, "samples": 4,
+            "include_image": True, "filepath": str(work / "multiview_plain"),
+        })
+        data3 = jdata(out3)
+        assert data3["layout"] == "separate" and "sheet" not in data3, data3.get("layout")
+        assert len(out3["images"]) == 2, f"expected 2 image blocks in separate mode, got {len(out3['images'])}"
+        err = tool("render_multiview", {"views": ["front"], "layout": "poster"})
+        assert err["is_error"] and "layout" in err["text"], err["text"][:200]
+        return "sheet 192x64 -> 1 image block; cell_size 48 -> 2x2 of 48x32; separate unchanged"
+
+    check("render_multiview layout='sheet' composites a labelled contact sheet", t_render_multiview_sheet)
+
+    def t_compare_renders():
+        before = work / "render.png"             # from t_render (96x64)
+        after = work / "multiview_front.png"     # from t_render_multiview (96x64)
+        out = tool("compare_renders", {
+            "before": str(before), "after": str(after), "labels": ["blocking", "fixed"],
+            "include_image": True, "filepath": str(work / "compare.png"),
+        })
+        assert not out["is_error"], out["text"][:400]
+        data = jdata(out)
+        assert Path(data["filepath"]) == work / "compare.png" and Path(data["filepath"]).exists(), data
+        assert data["cell_width"] == 96 and data["cell_height"] == 64, data
+        assert data["width"] == 96 * 2 + data["gap"], data
+        assert data["height"] == data["label_bar_height"] + 64, data
+        assert data["labels"] == ["blocking", "fixed"], data
+        assert len(out["images"]) == 1, f"expected 1 comparison image block, got {len(out['images'])}"
+        assert "base64" not in data, "base64 should be moved into an image block"
+        data2 = jdata(tool("compare_renders", {
+            "before": str(before), "after": str(after), "cell_size": 48,
+            "filepath": str(work / "compare_small.png"),
+        }))
+        assert data2["cell_width"] == 48 and data2["cell_height"] == 32, data2
+        assert data2["labels"] == ["BEFORE", "AFTER"], data2
+        assert data2["width"] == 48 * 2 + data2["gap"], data2
+        err = tool("compare_renders", {"before": str(work / "nope.png"), "after": str(after)})
+        assert err["is_error"] and "not found" in err["text"].lower(), err["text"][:300]
+        return "labelled side-by-side, 1 image block, cell_size 48 -> 48x32 sides, clear missing-file error"
+
+    check("compare_renders builds a labelled before/after image", t_compare_renders)
 
     def t_keyframe_location():
         data = jdata(tool("keyframe_object", {

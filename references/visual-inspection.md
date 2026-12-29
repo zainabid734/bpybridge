@@ -11,6 +11,8 @@ the agent can actually see what it built and fix problems instead of guessing.
 | `get_viewport_screenshot` | What the user currently sees in the 3D Viewport (GUI only) | One image block |
 | `render_image(include_image=true)` | Hero shot from the active camera, final look-dev | One image block |
 | `render_multiview(include_image=true)` | Multi-angle inspection in a single call, auto-frames the scene | One image block **per view** |
+| `render_multiview(layout="sheet", include_image=true)` | Same views composited into one labelled contact sheet — cheaper on context | **One** image block for the whole sheet |
+| `compare_renders(before, after, include_image=true)` | Judge a fix: labelled side-by-side before/after image | One image block |
 
 `render_multiview` creates a temporary camera, aims at the bounding-box centre of visible meshes
 (or an explicit `target`), renders each angle, then restores the original camera and render
@@ -34,6 +36,28 @@ settings and deletes the temp camera. It is read-only with respect to your scene
 ```
 
 Angles: `three_quarter`, `front`, `back`, `right`, `left`, `top`, `bottom`.
+
+For routine inspection passes prefer the contact sheet — it costs one image block instead of
+several, and the labels make it obvious which angle is which:
+
+```json
+{
+  "name": "render_multiview",
+  "arguments": {
+    "views": ["three_quarter", "front", "right", "top"],
+    "layout": "sheet",
+    "columns": 2,
+    "resolution_x": 640,
+    "resolution_y": 400,
+    "samples": 16,
+    "include_image": true,
+    "filepath": "C:/path/to/preview"
+  }
+}
+```
+
+After fixing defects, prove the change with `compare_renders(before="...", after="...",
+labels=["blocking", "fixed"], include_image=true)` and inspect the side-by-side.
 
 Use `"views": ["three_quarter", "front", "right", "top"]` style coverage for assets; for interiors
 use `front` + `back` + `top` + a camera inside the room via `render_image`. Pass `target` and
