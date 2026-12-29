@@ -43,12 +43,12 @@ required fields, enum values). It fails fast if a tool schema and its handler dr
 
 The end-to-end suite launches Blender headless with `--factory-startup` and a throw-away
 `BLENDER_USER_SCRIPTS` folder, so your real Blender setup is never touched. It then drives the MCP
-server over stdio and checks the handshake, all 36 tools, the MCP resources and prompts, Cycles
+server over stdio and checks the handshake, all 37 tools, the MCP resources and prompts, Cycles
 renders (single, multi-angle, contact sheet, before/after compare, plus an MP4 turntable), image
 blocks, glb/obj/fbx/stl export + import, `.blend` save, checkpoints (auto-checkpoint, in-session restore, safety-copy undo), request ids / idempotency / status and history,
 scene validation, seeded scatter, procedural materials, Geometry Nodes & material recipes,
 atmosphere presets, `run_python` error paths, token rejection, malformed HTTP requests, and a
-headless launcher `--smoke` / `--check` check (76 checks total). A full run takes about a minute.
+headless launcher `--smoke` / `--check` check (80 checks total). A full run takes about a minute.
 
 To run Blender as a persistent headless worker yourself (no GUI), see
 [Headless mode](README.md#headless-mode): `python scripts/headless_bridge.py --blender PATH`.

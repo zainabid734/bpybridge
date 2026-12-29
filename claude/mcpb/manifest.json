@@ -66,6 +66,10 @@
       "description": "Apply a procedural material graph recipe, replacing the material's node tree with a version-safe shader graph."
     },
     {
+      "name": "apply_pbr_material",
+      "description": "Wire a local PBR texture set into a Principled BSDF material — base color (albedo), roughness, metallic, tangent-space normal map, AO, height/displacement, and packed ARM/ORM maps (R=AO, G=Roughness, B=Metallic)."
+    },
+    {
       "name": "optimize_mesh",
       "description": "Decimate a mesh to a triangle budget (or ratio) and optionally generate LOD copies for game engines."
     },

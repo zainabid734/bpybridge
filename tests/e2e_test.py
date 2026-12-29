@@ -34,6 +34,24 @@ DISCOVERY = Path(tempfile.gettempdir()) / "shadevane.json"
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
+def _write_test_png(path, rgb):
+    """Write a tiny 4x4 RGB PNG using only the stdlib (for PBR texture-map tests)."""
+    import struct
+    import zlib
+
+    def chunk(tag, data):
+        return (struct.pack(">I", len(data)) + tag + data
+                + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF))
+
+    row = b"\x00" + bytes(rgb) * 4
+    blob = (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", 4, 4, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(row * 4))
+            + chunk(b"IEND", b""))
+    path.write_bytes(blob)
+    return str(path)
+
+
 class McpClient:
     """Minimal MCP stdio client."""
 
@@ -239,7 +257,7 @@ def main(argv=None):
         assert "tools" in caps and "resources" in caps and "prompts" in caps, caps
         res = mcp.request("resources/list")["result"]["resources"]
         uris = [r["uri"] for r in res]
-        assert len(res) == 8, f"expected 8 resources, got {len(res)}: {uris}"
+        assert len(res) == 9, f"expected 9 resources, got {len(res)}: {uris}"
         assert all(u.startswith("shadevane://references/") for u in uris), uris
         assert "shadevane://references/asset-libraries" in uris, uris
         assert all(r["mimeType"] == "text/markdown" and r.get("title") and r.get("description") for r in res), res[:2]
@@ -253,9 +271,9 @@ def main(argv=None):
         assert any(t["uriTemplate"] == "shadevane://references/{name}" for t in tpl), tpl
         err = mcp.request("resources/read", {"uri": "shadevane://references/does-not-exist"})
         assert err["error"]["code"] == -32002, err
-        return f"8 resources; tool-cookbook read ({len(text)} chars); asset-libraries; template; -32002 on unknown"
+        return f"9 resources; tool-cookbook read ({len(text)} chars); asset-libraries; template; -32002 on unknown"
 
-    check("MCP resources expose the 8 reference guides", t_resources)
+    check("MCP resources expose the 9 reference guides", t_resources)
 
     def t_prompts():
         prompts = mcp.request("prompts/list")["result"]["prompts"]
@@ -795,15 +813,15 @@ def main(argv=None):
     # ---- request IDs, idempotency and status -------------------------------
     def t_request_id_schema():
         res = mcp.request("tools/list")["result"]["tools"]
-        assert len(res) == 36, f"expected 36 tools, got {len(res)}"
+        assert len(res) == 37, f"expected 37 tools, got {len(res)}"
         by = {t["name"]: t for t in res}
         for mutating in ("create_primitive", "delete_objects", "run_python", "render_image",
-                         "add_geo_nodes", "edit_material_nodes", "get_request_status"):
+                         "add_geo_nodes", "edit_material_nodes", "apply_pbr_material", "get_request_status"):
             assert "request_id" in by[mutating]["inputSchema"]["properties"], mutating
         for ro in ("get_scene_info", "ping", "list_checkpoints", "get_request_history",
                    "render_multiview", "render_turntable", "compare_renders", "validate_scene"):
             assert "request_id" not in by[ro]["inputSchema"]["properties"], ro
-        return "36 tools; request_id on mutating tools only"
+        return "37 tools; request_id on mutating tools only"
 
     check("request_id is exposed on mutating tools only", t_request_id_schema)
 
@@ -1085,6 +1103,111 @@ def main(argv=None):
         return f"{data['node_count']} shader nodes, multi-object assignment + validation"
 
     check("edit_material_nodes emissive_mask builds a graph and validates inputs", t_material_emissive)
+
+    # ---- PBR materials (roughness maps, normal maps, displacement) ---------
+    def t_material_pbr_surface():
+        data = jdata(tool("edit_material_nodes", {
+            "material": "Mat_PBRSurface", "recipe": "pbr_surface",
+            "color_a": "#5f5b52", "color_b": "#9a9384", "scale": 6.0,
+            "roughness": 0.72, "strength": 1.5, "displacement": 0.06,
+            "assign_to": ["PBRBlock"],
+        }))
+        assert data["recipe"] == "pbr_surface" and data["node_count"] >= 10, data
+        assert data["displacement"]["scale"] == 0.06 and data["displacement"]["method"] == "BOTH", data
+        assert data["assigned"] == ["PBRBlock"], data
+        links = jdata(tool("run_python", {"code": (
+            "import bpy\n"
+            "nt = bpy.data.materials['Mat_PBRSurface'].node_tree\n"
+            "bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')\n"
+            "out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL')\n"
+            "result = {'roughness': bsdf.inputs['Roughness'].is_linked,\n"
+            "          'normal': bsdf.inputs['Normal'].is_linked,\n"
+            "          'base_color': bsdf.inputs['Base Color'].is_linked,\n"
+            "          'displacement': out.inputs['Displacement'].is_linked,\n"
+            "          'types': sorted({n.type for n in nt.nodes})}\n"
+        )}))["result"]
+        assert links["roughness"] and links["normal"] and links["base_color"], links
+        assert links["displacement"] and "BUMP" in links["types"] and "DISPLACEMENT" in links["types"], links
+        return f"{data['node_count']} nodes; roughness/normal/displacement wired"
+
+    jdata(tool("create_primitive", {"type": "cube", "name": "PBRBlock", "location": [15, 0, 0], "size": 1.0}))
+    check("edit_material_nodes pbr_surface builds roughness, normal and displacement", t_material_pbr_surface)
+
+    tex_dir = Path(tempfile.gettempdir()) / "shadevane_pbr_e2e"
+    tex_dir.mkdir(parents=True, exist_ok=True)
+    tex = {
+        "base_color": _write_test_png(tex_dir / "albedo.png", (140, 110, 80)),
+        "roughness": _write_test_png(tex_dir / "rough.png", (180, 180, 180)),
+        "normal": _write_test_png(tex_dir / "normal.png", (128, 128, 255)),
+        "ao": _write_test_png(tex_dir / "ao.png", (200, 200, 200)),
+        "displacement": _write_test_png(tex_dir / "height.png", (90, 90, 90)),
+    }
+
+    def t_apply_pbr_material():
+        data = jdata(tool("apply_pbr_material", dict(
+            {"name": "Mat_PBRTexture", "uv_scale": 2.0, "normal_strength": 0.8,
+             "ao_strength": 0.45, "displacement_scale": 0.03, "assign_to": ["PBRBlock"]},
+            **tex,
+        )))
+        assert set(data["maps"]) == set(tex), data
+        assert data["uv_scale"] == 2.0 and data["normal_strength"] == 0.8, data
+        assert data["displacement"]["scale"] == 0.03 and data["assigned"] == ["PBRBlock"], data
+        graph = jdata(tool("run_python", {"code": (
+            "import bpy\n"
+            "mat = bpy.data.materials['Mat_PBRTexture']\n"
+            "nt = mat.node_tree\n"
+            "bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')\n"
+            "out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL')\n"
+            "colors = {n.image.name: n.image.colorspace_settings.name for n in nt.nodes\n"
+            "          if n.type == 'TEX_IMAGE' and n.image}\n"
+            "result = {'colors': colors,\n"
+            "          'roughness': bsdf.inputs['Roughness'].is_linked,\n"
+            "          'metallic': bsdf.inputs['Metallic'].is_linked,\n"
+            "          'normal': bsdf.inputs['Normal'].is_linked,\n"
+            "          'base_color': bsdf.inputs['Base Color'].is_linked,\n"
+            "          'displacement': out.inputs['Displacement'].is_linked,\n"
+            "          'types': sorted({n.type for n in nt.nodes})}\n"
+        )}))["result"]
+        assert graph["colors"].get("albedo.png") == "sRGB", graph
+        assert all(v == "Non-Color" for k, v in graph["colors"].items() if k != "albedo.png"), graph
+        assert graph["base_color"] and graph["roughness"] and graph["normal"], graph
+        assert graph["displacement"] and "NORMAL_MAP" in graph["types"], graph
+        return f"{len(data['maps'])} maps, Non-Color data, normal+displacement"
+
+    check("apply_pbr_material wires albedo, roughness, normal, AO and displacement", t_apply_pbr_material)
+
+    def t_apply_pbr_arm_displacement():
+        arm = _write_test_png(tex_dir / "arm.png", (220, 120, 0))
+        data = jdata(tool("apply_pbr_material", {
+            "name": "Mat_PBRARM", "base_color": tex["base_color"], "arm": arm,
+            "displacement": tex["displacement"], "displacement_scale": -0.02,
+            "true_displacement": True,
+        }))
+        assert set(data["maps"]) == {"base_color", "arm", "displacement"}, data
+        assert data["displacement"]["true_displacement"] is True, data
+        assert data["displacement"]["method"] == "BOTH", data
+        graph = jdata(tool("run_python", {"code": (
+            "import bpy\n"
+            "nt = bpy.data.materials['Mat_PBRARM'].node_tree\n"
+            "bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')\n"
+            "result = {'roughness': bsdf.inputs['Roughness'].is_linked,\n"
+            "          'metallic': bsdf.inputs['Metallic'].is_linked,\n"
+            "          'separate': any(n.type == 'SEPARATE_COLOR' for n in nt.nodes),\n"
+            "          'bump': any(n.type == 'BUMP' for n in nt.nodes)}\n"
+        )}))["result"]
+        assert graph["roughness"] and graph["metallic"] and graph["separate"] and graph["bump"], graph
+        return "packed ARM split + true displacement (BOTH)"
+
+    check("apply_pbr_material supports packed ARM maps and true displacement", t_apply_pbr_arm_displacement)
+
+    def t_apply_pbr_errors():
+        empty = tool("apply_pbr_material", {"name": "Mat_NoMaps"})
+        assert empty["is_error"] and "at least one texture path" in empty["text"], empty["text"][:300]
+        missing = tool("apply_pbr_material", {"name": "Mat_Missing", "normal": str(tex_dir / "nope.png")})
+        assert missing["is_error"] and "not found" in missing["text"], missing["text"][:300]
+        return "rejects empty and missing-map requests"
+
+    check("apply_pbr_material validates texture paths", t_apply_pbr_errors)
 
     # ---- game-dev helpers -------------------------------------------------
     def t_optimize_mesh():

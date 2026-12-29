@@ -68,7 +68,7 @@ Localhost-only (`127.0.0.1`, port 9876 by default), random per-session token in
 
 - [README / FAQ](README.md) — install, tools, troubleshooting, gallery of Codex renders, and the FAQ "Is there a tool that connects Blender with Codex or Cursor?"
 - [Gallery](gallery/) — real renders created by Codex driving Blender through Shadevane
-- [Tool cookbook](references/tool-cookbook.md) — exact JSON arguments for all 36 tools
+- [Tool cookbook](references/tool-cookbook.md) — exact JSON arguments for all 37 tools
 - [Advanced quality tools](references/advanced-tools.md) — validate_scene, scatter_objects, build_material, set_atmosphere
 - [Visual inspection loop](references/visual-inspection.md) — multi-angle feedback, defect checklist
 - [Environment composition](references/environment-composition.md) — spatial planning, layering, scale anchors
@@ -76,6 +76,7 @@ Localhost-only (`127.0.0.1`, port 9876 by default), random per-session token in
 - [Live-scene safety](references/live-scene-safety.md) — checklist for editing a user's open scene
 - [Blender compatibility](references/blender-compatibility.md) — 3.6 → 5.x and headless notes
 - [External asset libraries](references/asset-libraries.md) — CC0 reference sources (Poly Haven, ambientCG, Kenney) and Sketchfab links, license rules, approval-first workflow
+- [PBR materials](references/pbr-materials.md) — albedo, roughness maps, metallic, normal maps, AO, displacement, colour-space rules and real-world values
 - [Agent rules template](templates/AGENTS.md) — drop-in `AGENTS.md` / `CLAUDE.md` / `.cursorrules`
 - [Prompt templates](templates/prompts/) — 7 copy-paste task prompts (including full environments)
 - [Claude skill](claude/skill/shadevane/SKILL.md) — skill + bundled references + CLI fallback

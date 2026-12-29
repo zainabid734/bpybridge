@@ -46,14 +46,14 @@ jobs:
               names = zipfile.ZipFile(path).namelist()
               refs = [n for n in names if "/references/" in n and n.endswith(".md")]
               prompts = [n for n in names if "/prompts/" in n and n.endswith(".md")]
-              assert len(refs) == 8, f"{path}: expected 8 reference docs, found {len(refs)}"
+              assert len(refs) == 9, f"{path}: expected 9 reference docs, found {len(refs)}"
               assert len(prompts) == 7, f"{path}: expected 7 prompt templates, found {len(prompts)}"
           names = zipfile.ZipFile("dist/shadevane.mcpb").namelist()
           refs = [n for n in names if n.startswith("references/") and n.endswith(".md")]
           prompts = [n for n in names if n.startswith("prompts/") and n.endswith(".md")]
-          assert len(refs) == 8, f"shadevane.mcpb: expected 8 reference docs, found {len(refs)}"
+          assert len(refs) == 9, f"shadevane.mcpb: expected 9 reference docs, found {len(refs)}"
           assert len(prompts) == 7, f"shadevane.mcpb: expected 7 prompt templates, found {len(prompts)}"
-          print("skill, plugin and mcpb bundles contain all 8 references and 7 prompts")
+          print("skill, plugin and mcpb bundles contain all 9 references and 7 prompts")
           EOF
 
   e2e:

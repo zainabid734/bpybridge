@@ -26,7 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   `shadevane://references/asset-libraries`) documents CC0 lookup sources (Poly Haven, ambientCG,
   Kenney, Quaternius), Sketchfab link-only search with license caveats, API endpoints, and an
   approval-first workflow. Shadevane still makes no network calls itself; reference count is now
-  8 guides.
+  9 guides.
 - **Game-dev helpers** — `optimize_mesh` (triangle budget / ratio + optional `_LOD1..N` copies),
   `create_collision_mesh` (`CONVEX_HULL` / `BOX` / `MESH_COPY` proxies flagged for export), and
   `pack_uvs` (connected-face UV atlas with `island_margin`). All use Blender's data API, so they
@@ -42,18 +42,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Geometry Nodes & material graph presets** — `add_geo_nodes` attaches a version-safe `NODES`
   modifier (`scatter_on_faces`, `array_along_curve`, `instance_points`, `grid_array`) with a
   generated node group; `edit_material_nodes` replaces a material's shader graph with a
-  `triplanar_mapping`, `gradient_ramp` or `emissive_mask` recipe and can assign it to objects.
-  Socket/node names are resolved across Blender versions, and `get_scene_info(detail="full")`
+  `triplanar_mapping`, `gradient_ramp`, `emissive_mask` or `pbr_surface` recipe and can assign it
+  to objects. Socket/node names are resolved across Blender versions, and `get_scene_info(detail="full")`
   now includes `node_group` on `NODES` modifiers.
-- End-to-end suite expanded from 60 to **76** checks (schema exposure, idempotent replay and
+- **PBR materials** — `references/pbr-materials.md` (9th MCP resource) teaches agents real surface
+  vocabulary: albedo, per-pixel roughness maps, metallic 0/1, tangent-space normal maps, AO/cavity,
+  bump vs true displacement, `sRGB` vs `Non-Color` rules, and real-world value tables.
+  `apply_pbr_material` wires local texture sets (base colour, roughness, metallic, normal, AO,
+  displacement, packed ARM/ORM) with correct colour spaces, UV tiling, normal strength, displacement
+  and optional assignment; `edit_material_nodes(recipe="pbr_surface")` builds a procedural PBR graph
+  (macro albedo + cavity AO, roughness variation, micro bump, optional displacement) with no files.
+- End-to-end suite expanded from 60 to **80** checks (schema exposure, idempotent replay and
   argument-mismatch rejection, observed `queued -> running -> done` transitions during an in-flight
   call, compact result summary, unknown/missing/invalid id errors, one e2e check per Geometry Nodes
-  preset, one per material recipe, a headless launcher `--smoke` / `--check` smoke test, and one
-  check per game-dev helper).
+  preset, one per material recipe, a headless launcher `--smoke` / `--check` smoke test, one
+  check per game-dev helper, and four PBR checks covering procedural roughness/displacement,
+  wired texture sets, packed ARM maps and path validation).
 
 ### Changed
 
-- Docs, skill, prompt templates and the landing page updated for **36 tools**.
+- Docs, skill, prompt templates and the landing page updated for **37 tools**.
 
 ### Fixed
 

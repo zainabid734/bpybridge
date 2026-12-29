@@ -22,8 +22,11 @@ Tips:
   are taken as-is (0–1).
 - `emission_strength` 1–3 gives a soft glow, 5–15 a strong light source in Cycles.
 - Call `create_material` with an existing `name` to update it in place (all assigned objects follow).
-- For anything beyond Principled BSDF (noise, bump, procedural textures), use `run_python` to
-  build shader nodes on `mat.node_tree`.
+- For anything beyond scalar Principled BSDF knobs, prefer `edit_material_nodes(recipe="pbr_surface")`
+  (procedural roughness variation, bump/normal and optional displacement) or `apply_pbr_material`
+  (local texture sets: albedo, roughness, metallic, normal, AO, displacement, packed ARM).
+  See [`pbr-materials.md`](pbr-materials.md) for the full PBR vocabulary, colour-space rules and
+  real-world values; use `run_python` only for custom node graphs.
 
 ## Lighting presets (`add_light`)
 

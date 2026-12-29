@@ -1,7 +1,7 @@
 # External 3D asset libraries (reference only)
 
 Shadevane is a local bridge, not an asset store. It **never** downloads files from the internet
-on its own, and nothing here requires network access to use the 36 tools. This guide gives agents
+on its own, and nothing here requires network access to use the 37 tools. This guide gives agents
 reliable places to *look up* reference assets (models, PBR textures, HDRIs), check licenses, and
 then bring a user-approved file into Blender with `import_scene` or `run_python`.
 

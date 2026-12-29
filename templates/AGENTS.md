@@ -51,7 +51,7 @@
 
 ## References (read when needed)
 
-- `<path/to/shadevane>/references/tool-cookbook.md` — exact JSON shapes for all 36 tools
+- `<path/to/shadevane>/references/tool-cookbook.md` — exact JSON shapes for all 37 tools
 - `<path/to/shadevane>/references/advanced-tools.md` — validation, seeded scatter, procedural materials, atmosphere presets
 - `<path/to/shadevane>/references/visual-inspection.md` — multi-angle feedback loop and defect checklist
 - `<path/to/shadevane>/references/environment-composition.md` — spatial planning, layering and scale anchors
@@ -59,6 +59,7 @@
 - `<path/to/shadevane>/references/live-scene-safety.md` — shared-scene safety checklist
 - `<path/to/shadevane>/references/blender-compatibility.md` — Blender 3.6 → 5.x and headless gotchas
 - `<path/to/shadevane>/references/asset-libraries.md` — CC0 asset references (Poly Haven, ambientCG, Kenney) and Sketchfab links; propose before downloading
+- `<path/to/shadevane>/references/pbr-materials.md` — PBR maps (albedo, roughness, metallic, normal, AO, displacement), colour spaces and real-world values
 - `<path/to/shadevane>/templates/prompts/` — copy-paste task prompts (including full environments)
 
 ## Reporting back

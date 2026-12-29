@@ -94,8 +94,10 @@ plan → checkpoint → build → cheap multiview preview → LOOK → list defe
 ### Materials & lighting
 
 - Overexposed highlights or crushed shadows; lower AREA energy or raise world strength.
-- Materials that look flat — check `roughness` (0.2–0.6 for most painted/wood surfaces) and add
-  subtle variation with `run_python` node trees when needed.
+- Materials that look flat or plastic — a single roughness scalar is the usual cause. Add a
+  roughness map (`apply_pbr_material`) or `edit_material_nodes(recipe="pbr_surface")` so
+  roughness varies per pixel; layer a normal map for micro-relief and AO/cavity for crevices.
+  See [`pbr-materials.md`](pbr-materials.md).
 - Colour cast from world or lights; keep key/fill/rim temperatures intentional.
 - Transparent/glass materials in Cycles need enough samples or they look noisy/black.
 
@@ -114,6 +116,10 @@ plan → checkpoint → build → cheap multiview preview → LOOK → list defe
 | Objects overlap from one angle only | Wrong depth/offset in one axis | Check `top` and `front` renders, then adjust location |
 | Same render every iteration | Forgot `include_image: true` or cached filepath | Use a new `filepath` per iteration and inspect the returned image block |
 | Render times out | Resolution/samples too high for CPU Cycles | Preview at 640×400 / 16 samples; raise `timeout` for finals |
+| Surfaces look flat / CG | Uniform roughness, no normal or AO detail | `apply_pbr_material` (roughness + normal + AO) or `edit_material_nodes(recipe="pbr_surface")` |
+| Normal map has no effect | Image in `sRGB` instead of `Non-Color`, or missing UVs | `apply_pbr_material` sets `Non-Color`; call `pack_uvs` if no UV map |
+| Displacement does nothing | Mesh not subdivided or `true_displacement=false` | Add SUBSURF, pass `true_displacement=true` (Cycles `BOTH`) |
+| Metal looks muddy grey | `metallic` between 0 and 1 | Use 0 for dielectrics / 1 for bare metal; mask rust vs bare metal |
 
 ## Never do
 

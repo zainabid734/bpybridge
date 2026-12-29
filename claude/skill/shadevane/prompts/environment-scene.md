@@ -23,6 +23,11 @@ Wait for my approval before making changes. Once I approve:
 3. Compute every object's Z from its actual dimensions so nothing floats or sinks. Use
    human-scale anchors (door 2.1 m, desk 0.75 m, chair seat 0.45 m). Keep walkways clear
    and group objects into named collections (Env_Shell, Env_Furniture, Env_Props, ...).
+   For surfaces, use PBR rather than flat colours: read references/pbr-materials.md,
+   call edit_material_nodes(recipe="pbr_surface") for procedural roughness variation,
+   normal/bump relief, cavity AO and displacement where silhouette matters; if you have
+   local CC0 texture maps from Poly Haven / ambientCG, wire them with apply_pbr_material
+   (data maps use Non-Color, normal maps need UVs). Keep metallic near 0 or 1.
 4. After the shell and again after props, call render_multiview with
    views=["three_quarter", "front", "top"], resolution_x=640, resolution_y=400,
    samples=16, engine="CYCLES", include_image=true. Actually LOOK at every returned image,

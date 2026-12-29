@@ -15,7 +15,7 @@ Ready-to-use resources so AI agents drive Shadevane reliably instead of improvis
 
 Deeper technical details live in [`../references/`](../references/):
 
-- [`tool-cookbook.md`](../references/tool-cookbook.md) — exact JSON arguments for all 36 tools
+- [`tool-cookbook.md`](../references/tool-cookbook.md) — exact JSON arguments for all 37 tools
 - [`advanced-tools.md`](../references/advanced-tools.md) — validation, scatter, procedural materials, atmosphere presets
 - [`visual-inspection.md`](../references/visual-inspection.md) — multi-angle feedback loop and defect checklist
 - [`environment-composition.md`](../references/environment-composition.md) — spatial planning, layering and scale anchors
@@ -23,6 +23,7 @@ Deeper technical details live in [`../references/`](../references/):
 - [`live-scene-safety.md`](../references/live-scene-safety.md) — shared-scene safety checklist
 - [`blender-compatibility.md`](../references/blender-compatibility.md) — Blender 3.6 → 5.x gotchas
 - [`asset-libraries.md`](../references/asset-libraries.md) — CC0 asset references (Poly Haven, ambientCG, Kenney) and Sketchfab links
+- [`pbr-materials.md`](../references/pbr-materials.md) — roughness maps, normal maps, displacement, AO and real-world PBR values
 
 The same references are bundled inside the Claude skill and plugin packages, so Claude Desktop
 and Claude Code can read them directly when the skill is active.

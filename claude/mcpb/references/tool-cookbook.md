@@ -295,9 +295,21 @@ that partially succeeded.
  "density": 20, "distance": 0.35, "seed": 42, "realize": true}
 // 'source' is optional (unit cube sized by `size`); visible in get_scene_info(detail="full")
 
-// edit_material_nodes — recipes: triplanar_mapping | gradient_ramp | emissive_mask
+// edit_material_nodes — recipes: triplanar_mapping | gradient_ramp | emissive_mask | pbr_surface
 {"material": "Mat_Triplanar", "recipe": "triplanar_mapping",
  "color_a": "#223344", "color_b": "#ccaa77", "scale": 6.0, "assign_to": ["Wall_North"]}
+// pbr_surface: macro albedo + cavity AO + per-pixel roughness + bump + optional displacement
+{"material": "Mat_Stone", "recipe": "pbr_surface", "color_a": "#5f5b52", "color_b": "#9a9384",
+ "scale": 6.0, "roughness": 0.72, "strength": 1.5, "displacement": 0.06,
+ "assign_to": ["Wall_North"]}
+
+// apply_pbr_material — local PBR texture set (data maps automatically set to Non-Color)
+{"name": "Mat_Cobblestone", "base_color": "C:/tex/cobble_diff.jpg",
+ "roughness": "C:/tex/cobble_rough.jpg", "normal": "C:/tex/cobble_nor_gl.png",
+ "ao": "C:/tex/cobble_ao.jpg", "displacement": "C:/tex/cobble_disp.png",
+ "uv_scale": 2.0, "normal_strength": 0.8, "ao_strength": 0.45,
+ "displacement_scale": 0.03, "true_displacement": false, "assign_to": ["Ground"]}
+// or packed ARM (R=AO, G=Roughness, B=Metallic): {"name": "Mat_Concrete", "arm": "C:/tex/concrete_arm.jpg"}
 ```
 
 ```json

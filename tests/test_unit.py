@@ -120,7 +120,7 @@ class McpProtocolTests(unittest.TestCase):
 
     def test_resources_and_prompts(self):
         resources = SERVER.dispatch({"jsonrpc": "2.0", "id": 1, "method": "resources/list"})["result"]["resources"]
-        self.assertEqual(len(resources), 8)
+        self.assertEqual(len(resources), 9)
         self.assertTrue(all(r["uri"].startswith("shadevane://references/") for r in resources))
         read = SERVER.dispatch({"jsonrpc": "2.0", "id": 2, "method": "resources/read",
                                 "params": {"uri": resources[0]["uri"]}})["result"]
@@ -403,7 +403,7 @@ class BundleTests(unittest.TestCase):
         canonical = _norm((ROOT / "mcp_server" / "shadevane_mcp_server.py").read_bytes())
         refs = sorted(p.name for p in (ROOT / "references").glob("*.md"))
         prompts = sorted(p.name for p in (ROOT / "templates" / "prompts").glob("*.md"))
-        self.assertEqual(len(refs), 8)
+        self.assertEqual(len(refs), 9)
         self.assertEqual(len(prompts), 7)
 
         bundles = {

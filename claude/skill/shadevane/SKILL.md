@@ -23,7 +23,7 @@ this `SKILL.md`):
 
 ```bash
 python scripts/shadevane_cli.py check            # connection + scene summary
-python scripts/shadevane_cli.py tools            # list the 36 tools
+python scripts/shadevane_cli.py tools            # list the 37 tools
 python scripts/shadevane_cli.py schema <tool>    # full parameter schema
 python scripts/shadevane_cli.py scene --detail summary
 python scripts/shadevane_cli.py call <tool> '{"json": "args"}'
@@ -105,6 +105,10 @@ inspect → plan / approval → checkpoint → build with high-level tools
 - `create_material`: Principled BSDF knobs — `metallic`, `roughness`, `emission` + `emission_strength`,
   `alpha`, `transmission`, `ior`, `coat`, `sheen`. Glass ≈ transmission 1, roughness 0, ior 1.45.
   Glowing orb ≈ emission colour + strength 5–15.
+- `edit_material_nodes(recipe="pbr_surface")` and `apply_pbr_material`: for realistic surfaces, use PBR
+  maps instead of flat colours — per-pixel roughness variation, tangent-space `Normal Map` for
+  micro-relief, AO/cavity for crevices, and real displacement for silhouette. Data maps must be
+  `Non-Color`; `apply_pbr_material` handles this. See `references/pbr-materials.md`.
 - `add_modifier`: `type` e.g. BEVEL (`params: {"width": 0.02, "segments": 3}`), SUBSURF (`levels`),
   SOLIDIFY (`thickness`), MIRROR, ARRAY, DISPLACE, BOOLEAN (`object` name).
 - `set_render_settings`: `engine` CYCLES or EEVEE (BLENDER_EEVEE_NEXT / BLENDER_WORKBENCH on 4.2+ also
@@ -117,7 +121,7 @@ inspect → plan / approval → checkpoint → build with high-level tools
 
 ## 5. When to use `run_python`
 
-The 28 high-level tools cover most modelling; `run_python` is the escape hatch for anything custom.
+The 36 high-level tools cover most modelling; `run_python` is the escape hatch for anything custom.
 Pre-defined globals: `bpy`, `bmesh`, `mathutils`, `Vector`, `Euler`, `Matrix`, `math`, `json`,
 `random`, `os`, `time`. Capture output with `print()`; assign a JSON-serialisable value to
 `result = …` to return structured data. Each call gets a fresh namespace; the scene is the persistent state.
@@ -166,7 +170,7 @@ exported/saved files are (full paths), and anything you noticed but didn't touch
 
 Read these when you need exact parameters or recipes (they sit next to this `SKILL.md`):
 
-- `references/tool-cookbook.md` — copy-paste JSON arguments for all 36 tools
+- `references/tool-cookbook.md` — copy-paste JSON arguments for all 37 tools
 - `references/advanced-tools.md` — validate_scene, scatter_objects, build_material, set_atmosphere recipes
 - `references/visual-inspection.md` — multi-angle feedback loop, defect checklist, multiview recipes
 - `references/environment-composition.md` — spatial planning, layers, scale anchors, room/street/vegetation recipes
@@ -174,6 +178,7 @@ Read these when you need exact parameters or recipes (they sit next to this `SKI
 - `references/live-scene-safety.md` — checklist for editing a user's open scene safely
 - `references/blender-compatibility.md` — Blender 3.6 → 5.x, headless limits, discovery/env vars
 - `references/asset-libraries.md` — CC0 reference sources (Poly Haven, ambientCG, Kenney), Sketchfab links, license rules; propose before downloading
+- `references/pbr-materials.md` — PBR vocabulary, colour-space rules, real-world roughness/metallic values, normal vs bump vs displacement
 
 The same guides are also exposed over MCP as resources (`shadevane://references/<name>`) and the task
 templates as MCP prompts (`product-shot`, `environment-scene`, `turntable-animation`, …) when your

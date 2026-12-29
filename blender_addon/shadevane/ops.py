@@ -2921,7 +2921,7 @@ def op_build_material(name, preset="plaster", color=None, roughness=None, metall
 # ---------------------------------------------------------------------------
 
 _GN_PRESETS = ("scatter_on_faces", "array_along_curve", "instance_points", "grid_array")
-_MATERIAL_RECIPES = ("triplanar_mapping", "gradient_ramp", "emissive_mask")
+_MATERIAL_RECIPES = ("triplanar_mapping", "gradient_ramp", "emissive_mask", "pbr_surface")
 
 
 def _gn_socket(collection, names):
@@ -3133,9 +3133,9 @@ def op_add_geo_nodes(
 @handler("edit_material_nodes")
 def op_edit_material_nodes(
     material, recipe, color_a=None, color_b=None, scale=8.0, roughness=0.5,
-    strength=2.0, threshold=0.6, axis="Z", assign_to=None,
+    strength=2.0, threshold=0.6, axis="Z", displacement=0.0, assign_to=None,
 ):
-    """Apply a procedural material graph recipe (triplanar_mapping, gradient_ramp, emissive_mask)."""
+    """Apply a procedural material graph recipe (triplanar_mapping, gradient_ramp, emissive_mask, pbr_surface)."""
     key = str(recipe).lower().strip()
     if key not in _MATERIAL_RECIPES:
         raise OpError(f"Unknown material recipe '{recipe}'. Choose from: {', '.join(_MATERIAL_RECIPES)}.")
@@ -3145,6 +3145,7 @@ def op_edit_material_nodes(
     roughness = max(0.0, min(1.0, float(roughness)))
     strength = max(0.0, float(strength))
     threshold = max(0.05, min(0.95, float(threshold)))
+    displacement = max(0.0, float(displacement))
     axis = str(axis).upper().strip()
     if axis not in ("X", "Y", "Z"):
         raise OpError("'axis' must be X, Y or Z.")
@@ -3224,7 +3225,7 @@ def op_edit_material_nodes(
         ramp.color_ramp.elements[1].color = cb
         nt.links.new(sep.outputs[axis], ramp.inputs["Fac"])
         nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
-    else:  # emissive_mask
+    elif key == "emissive_mask":
         noise = nt.nodes.new("ShaderNodeTexNoise")
         noise.inputs["Scale"].default_value = scale
         noise.inputs["Detail"].default_value = 3.0
@@ -3245,8 +3246,120 @@ def op_edit_material_nodes(
             mult.inputs[1].default_value = strength
             nt.links.new(ramp.outputs["Color"], mult.inputs[0])
             nt.links.new(mult.outputs["Value"], em_sock)
+    else:  # pbr_surface — macro/micro albedo + roughness map + bump/normal + optional displacement
+        macro = nt.nodes.new("ShaderNodeTexNoise")
+        macro.inputs["Scale"].default_value = scale
+        macro.inputs["Detail"].default_value = 4.0
+        macro.inputs["Roughness"].default_value = 0.65
+        nt.links.new(tc.outputs["Object"], macro.inputs["Vector"])
+        micro = nt.nodes.new("ShaderNodeTexNoise")
+        micro.inputs["Scale"].default_value = scale * 8.0
+        micro.inputs["Detail"].default_value = 6.0
+        micro.inputs["Roughness"].default_value = 0.7
+        nt.links.new(tc.outputs["Object"], micro.inputs["Vector"])
+
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        ramp.color_ramp.elements[0].color = ca
+        ramp.color_ramp.elements[1].color = cb
+        nt.links.new(macro.outputs["Fac"], ramp.inputs["Fac"])
+        # Subtle cavity darkening from the same macro height field.
+        cavity = nt.nodes.new("ShaderNodeMapRange")
+        cavity.inputs["From Min"].default_value = 0.2
+        cavity.inputs["From Max"].default_value = 0.8
+        cavity.inputs["To Min"].default_value = 0.78
+        cavity.inputs["To Max"].default_value = 1.0
+        nt.links.new(macro.outputs["Fac"], cavity.inputs["Value"])
+        albedo = nt.nodes.new("ShaderNodeMix")
+        albedo.data_type = "RGBA"
+        albedo.blend_type = "MULTIPLY"
+        albedo.inputs[0].default_value = 1.0
+        nt.links.new(ramp.outputs["Color"], albedo.inputs[6])
+        nt.links.new(cavity.outputs["Result"], albedo.inputs[7])
+        nt.links.new(albedo.outputs[2], bsdf.inputs["Base Color"])
+
+        # Roughness varies per pixel (microfacet scatter), not one flat scalar.
+        rmap = nt.nodes.new("ShaderNodeMapRange")
+        rmap.clamp = True
+        rmap.inputs["From Min"].default_value = 0.2
+        rmap.inputs["From Max"].default_value = 0.8
+        rmap.inputs["To Min"].default_value = max(0.02, roughness - 0.2)
+        rmap.inputs["To Max"].default_value = min(1.0, roughness + 0.2)
+        nt.links.new(micro.outputs["Fac"], rmap.inputs["Value"])
+        nt.links.new(rmap.outputs["Result"], bsdf.inputs["Roughness"])
+
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = min(1.0, strength * 0.25)
+        bump.inputs["Distance"].default_value = 0.01
+        nt.links.new(micro.outputs["Fac"], bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+        if displacement > 0.0:
+            disp = nt.nodes.new("ShaderNodeDisplacement")
+            disp.inputs["Midlevel"].default_value = 0.5
+            disp.inputs["Scale"].default_value = displacement
+            nt.links.new(macro.outputs["Fac"], disp.inputs["Height"])
+            nt.links.new(disp.outputs["Displacement"], out.inputs["Displacement"])
+            _set_displacement_method(mat, "BOTH")
 
     mat.diffuse_color = ca
+    assigned = _assign_material_to_objects(mat, assign_to)
+    summary = _material_summary(mat)
+    summary.update({"recipe": key, "node_count": len(nt.nodes), "assigned": assigned})
+    if displacement > 0.0:
+        summary["displacement"] = {"scale": displacement, "method": _get_displacement_method(mat)}
+    return summary
+
+
+# ---------------------------------------------------------------------------
+# PBR texture sets (local image maps, no network access)
+# ---------------------------------------------------------------------------
+
+def _set_displacement_method(mat, method):
+    """Set Cycles displacement mode across Blender 3.6 -> 5.x."""
+    for owner in (mat, getattr(mat, "cycles", None)):
+        if owner is not None and hasattr(owner, "displacement_method"):
+            try:
+                setattr(owner, "displacement_method", method)
+                return True
+            except (TypeError, ValueError):
+                continue
+    return False
+
+
+def _get_displacement_method(mat):
+    for owner in (mat, getattr(mat, "cycles", None)):
+        if owner is not None and hasattr(owner, "displacement_method"):
+            try:
+                return str(getattr(owner, "displacement_method"))
+            except Exception:  # noqa: BLE001
+                pass
+    return None
+
+
+def _find_texture(filepath, label):
+    """Resolve a local texture path (absolute or relative to the bridge output dir)."""
+    raw = bpy.path.abspath(str(filepath).strip())
+    cand = raw if os.path.isabs(raw) else os.path.join(_output_dir(), raw)
+    cand = os.path.normpath(cand)
+    if not os.path.isfile(cand):
+        raise OpError(
+            f"{label} texture not found: '{cand}'. "
+            "Relative paths resolve against the bridge output folder; absolute paths are used as-is."
+        )
+    return cand
+
+
+def _load_texture(path, non_color=False):
+    img = bpy.data.images.load(path, check_existing=True)
+    if non_color:
+        try:
+            img.colorspace_settings.name = "Non-Color"
+        except (TypeError, ValueError):
+            pass
+    return img
+
+
+def _assign_material_to_objects(mat, assign_to):
     assigned = []
     if assign_to is not None:
         targets = [assign_to] if isinstance(assign_to, str) else list(assign_to)
@@ -3257,8 +3370,144 @@ def op_edit_material_nodes(
             ob.data.materials.clear()
             ob.data.materials.append(mat)
             assigned.append(ob.name)
+    return assigned
+
+
+@handler("apply_pbr_material")
+def op_apply_pbr_material(
+    name, base_color=None, roughness=None, metallic=None, normal=None,
+    ao=None, displacement=None, arm=None, uv_scale=1.0, normal_strength=1.0,
+    ao_strength=0.5, displacement_scale=0.05, true_displacement=False,
+    color=None, roughness_default=0.5, metallic_default=0.0, assign_to=None,
+):
+    """Wire a local PBR texture set (base color / roughness / metallic / normal / AO / displacement)."""
+    if not isinstance(name, str) or not name.strip():
+        raise OpError("Material 'name' must be a non-empty string.")
+
+    specs = (
+        ("base_color", base_color, False),
+        ("roughness", roughness, True),
+        ("metallic", metallic, True),
+        ("normal", normal, True),
+        ("ao", ao, True),
+        ("displacement", displacement, True),
+        ("arm", arm, True),
+    )
+    paths = {}
+    for label, raw, non_color in specs:
+        if raw is not None and str(raw).strip():
+            paths[label] = (_find_texture(raw, label), non_color)
+    if not paths:
+        raise OpError(
+            "Provide at least one texture path (base_color, roughness, metallic, normal, "
+            "ao, displacement, or arm)."
+        )
+
+    s = max(0.001, float(uv_scale))
+    normal_strength = max(0.0, float(normal_strength))
+    ao_strength = max(0.0, min(1.0, float(ao_strength)))
+    displacement_scale = float(displacement_scale)
+    roughness_default = max(0.0, min(1.0, float(roughness_default)))
+    metallic_default = max(0.0, min(1.0, float(metallic_default)))
+
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    _set_socket(bsdf, "Roughness", roughness_default)
+    _set_socket(bsdf, "Metallic", metallic_default)
+
+    if color is not None:
+        rgba = _parse_color(color)
+        _set_socket(bsdf, "Base Color", rgba)
+        mat.diffuse_color = rgba
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.inputs["Scale"].default_value = (s, s, s)
+    nt.links.new(tc.outputs["UV"], mapping.inputs["Vector"])
+
+    def _tex_node(label):
+        path, non_color = paths[label]
+        node = nt.nodes.new("ShaderNodeTexImage")
+        node.label = f"Shadevane_{label}"
+        node.image = _load_texture(path, non_color=non_color)
+        nt.links.new(mapping.outputs["Vector"], node.inputs["Vector"])
+        return node.outputs["Color"]
+
+    def _channel_split(color_socket):
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(color_socket, sep.inputs["Color"])
+        return sep.outputs["Red"], sep.outputs["Green"], sep.outputs["Blue"]
+
+    # Albedo (sRGB), optionally darkened by an AO map or the R channel of a packed ARM map.
+    albedo_sock = _tex_node("base_color") if "base_color" in paths else None
+    arm_ao = arm_rough = arm_metal = None
+    if "arm" in paths:
+        arm_ao, arm_rough, arm_metal = _channel_split(_tex_node("arm"))
+
+    ao_sock = _tex_node("ao") if "ao" in paths else arm_ao
+    if albedo_sock is not None and ao_sock is not None and ao_strength > 0.0:
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.blend_type = "MULTIPLY"
+        mix.inputs[0].default_value = ao_strength
+        nt.links.new(albedo_sock, mix.inputs[6])
+        nt.links.new(ao_sock, mix.inputs[7])
+        albedo_sock = mix.outputs[2]
+    if albedo_sock is not None:
+        nt.links.new(albedo_sock, bsdf.inputs["Base Color"])
+
+    rough_sock = _tex_node("roughness") if "roughness" in paths else arm_rough
+    if rough_sock is not None:
+        nt.links.new(rough_sock, bsdf.inputs["Roughness"])
+    metal_sock = _tex_node("metallic") if "metallic" in paths else arm_metal
+    if metal_sock is not None:
+        nt.links.new(metal_sock, bsdf.inputs["Metallic"])
+
+    # Tangent-space normal map -> BSDF Normal; optional height/bump chained on top.
+    normal_out = None
+    if "normal" in paths:
+        nmap = nt.nodes.new("ShaderNodeNormalMap")
+        nmap.inputs["Strength"].default_value = normal_strength
+        nt.links.new(_tex_node("normal"), nmap.inputs["Color"])
+        normal_out = nmap.outputs["Normal"]
+    disp_sock = _tex_node("displacement") if "displacement" in paths else None
+    if disp_sock is not None:
+        if normal_strength > 0.0 and "normal" not in paths:
+            bump = nt.nodes.new("ShaderNodeBump")
+            bump.inputs["Strength"].default_value = min(1.0, abs(displacement_scale) * 4.0)
+            bump.inputs["Distance"].default_value = abs(displacement_scale)
+            nt.links.new(disp_sock, bump.inputs["Height"])
+            normal_out = bump.outputs["Normal"]
+        disp = nt.nodes.new("ShaderNodeDisplacement")
+        disp.inputs["Midlevel"].default_value = 0.5
+        disp.inputs["Scale"].default_value = displacement_scale
+        nt.links.new(disp_sock, disp.inputs["Height"])
+        nt.links.new(disp.outputs["Displacement"], out.inputs["Displacement"])
+        if true_displacement:
+            _set_displacement_method(mat, "BOTH")
+    if normal_out is not None:
+        nt.links.new(normal_out, bsdf.inputs["Normal"])
+
+    assigned = _assign_material_to_objects(mat, assign_to)
     summary = _material_summary(mat)
-    summary.update({"recipe": key, "node_count": len(nt.nodes), "assigned": assigned})
+    summary.update({
+        "maps": sorted(paths),
+        "uv_scale": s,
+        "normal_strength": normal_strength,
+        "ao_strength": ao_strength,
+        "displacement": (
+            {"scale": displacement_scale, "true_displacement": bool(true_displacement),
+             "method": _get_displacement_method(mat)}
+            if disp_sock is not None else None
+        ),
+        "node_count": len(nt.nodes),
+        "assigned": assigned,
+    })
     return summary
 
 

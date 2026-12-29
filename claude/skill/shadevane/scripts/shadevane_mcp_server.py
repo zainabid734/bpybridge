@@ -405,20 +405,26 @@ TOOLS = [
             "Apply a procedural material graph recipe, replacing the material's node tree with a "
             "version-safe shader graph. Recipes: 'triplanar_mapping' (normal-weighted triplanar noise), "
             "'gradient_ramp' (axis gradient mapped through a colour ramp), 'emissive_mask' (noise-thresholded "
-            "emission mask). Creates the material if needed; optionally assign it to one or more objects."
+            "emission mask), 'pbr_surface' (macro albedo + cavity AO, per-pixel roughness variation, "
+            "micro bump/normal relief and optional true displacement). Creates the material if needed; "
+            "optionally assign it to one or more objects."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "material": {"type": "string", "description": "Material name (created if it does not exist)."},
-                "recipe": {"type": "string", "enum": ["triplanar_mapping", "gradient_ramp", "emissive_mask"]},
+                "recipe": {"type": "string",
+                           "enum": ["triplanar_mapping", "gradient_ramp", "emissive_mask", "pbr_surface"]},
                 "color_a": _color(_COLOR_DESC + " Default '#6b5a45'."),
                 "color_b": _color(_COLOR_DESC + " Default '#d9c5a0'."),
                 "scale": {"type": "number", "minimum": 0.01, "description": "Noise/projection scale (default 8.0)."},
-                "roughness": {"type": "number", "minimum": 0, "maximum": 1, "description": "Principled BSDF roughness (default 0.5)."},
-                "strength": {"type": "number", "minimum": 0, "description": "emissive_mask emission strength (default 2.0)."},
+                "roughness": {"type": "number", "minimum": 0, "maximum": 1,
+                              "description": "Principled BSDF roughness (default 0.5); pbr_surface adds +/-0.2 variation."},
+                "strength": {"type": "number", "minimum": 0, "description": "emissive_mask emission strength / pbr_surface bump strength (default 2.0)."},
                 "threshold": {"type": "number", "minimum": 0.05, "maximum": 0.95, "description": "emissive_mask cutoff (default 0.6)."},
                 "axis": {"type": "string", "enum": ["X", "Y", "Z"], "description": "gradient_ramp axis (default Z)."},
+                "displacement": {"type": "number", "minimum": 0,
+                                 "description": "pbr_surface true displacement scale in metres (0 = bump only, default 0). Requires subdivided geometry."},
                 "assign_to": {
                     "type": ["string", "array"],
                     "items": {"type": "string"},
@@ -426,6 +432,49 @@ TOOLS = [
                 },
             },
             "required": ["material", "recipe"],
+        },
+    },
+    {
+        "name": "apply_pbr_material",
+        "description": (
+            "Wire a local PBR texture set into a Principled BSDF material — base color (albedo), "
+            "roughness, metallic, tangent-space normal map, AO, height/displacement, and packed "
+            "ARM/ORM maps (R=AO, G=Roughness, B=Metallic). Data maps are set to Non-Color and the "
+            "normal map goes through a Normal Map node. Relative paths resolve against the bridge "
+            "output folder; absolute paths are used as-is. No network access: download CC0 sets "
+            "from Poly Haven / ambientCG first (see references/asset-libraries.md)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "Material name (created or replaced)."},
+                "base_color": {"type": "string", "description": "Path to albedo/base colour image (sRGB)."},
+                "roughness": {"type": "string", "description": "Path to roughness map (Non-Color)."},
+                "metallic": {"type": "string", "description": "Path to metallic map (Non-Color)."},
+                "normal": {"type": "string", "description": "Path to tangent-space normal map (Non-Color)."},
+                "ao": {"type": "string", "description": "Path to ambient occlusion map (Non-Color)."},
+                "displacement": {"type": "string", "description": "Path to height/displacement map (Non-Color)."},
+                "arm": {"type": "string", "description": "Path to packed AO/Roughness/Metallic map (R=AO, G=Rough, B=Metal)."},
+                "uv_scale": {"type": "number", "minimum": 0.001, "description": "UV tiling multiplier (default 1.0)."},
+                "normal_strength": {"type": "number", "minimum": 0, "description": "Normal Map node strength (default 1.0)."},
+                "ao_strength": {"type": "number", "minimum": 0, "maximum": 1,
+                                "description": "How strongly AO darkens base colour (default 0.5)."},
+                "displacement_scale": {"type": "number",
+                                       "description": "Displacement scale in metres; negative inverts (default 0.05)."},
+                "true_displacement": {"type": "boolean",
+                                      "description": "Enable Cycles 'BOTH' displacement (moves geometry; needs subdivisions)."},
+                "color": _color(_COLOR_DESC + " Fallback tint when no base_color map is given."),
+                "roughness_default": {"type": "number", "minimum": 0, "maximum": 1,
+                                      "description": "Fallback roughness when no roughness map is given (default 0.5)."},
+                "metallic_default": {"type": "number", "minimum": 0, "maximum": 1,
+                                     "description": "Fallback metallic when no metallic map is given (default 0.0)."},
+                "assign_to": {
+                    "type": ["string", "array"],
+                    "items": {"type": "string"},
+                    "description": "Object name or list of object names to assign the material to.",
+                },
+            },
+            "required": ["name"],
         },
     },
     {
@@ -952,11 +1001,14 @@ for _tool in TOOLS:
 INSTRUCTIONS = (
     "You control a live Blender session through these tools. Start with get_scene_info to see what exists. "
     "Prefer the high-level tools (create_primitive, modify_object, add_modifier, add_geo_nodes, "
-    "create_material, edit_material_nodes, build_material, assign_material, scatter_objects, "
+    "create_material, edit_material_nodes, apply_pbr_material, build_material, assign_material, scatter_objects, "
     "optimize_mesh, create_collision_mesh, pack_uvs, create_camera, add_light, set_render_settings, "
     "set_atmosphere, render_image, render_multiview, render_turntable, keyframe_object, compare_renders) "
     "and use run_python for anything custom "
     "(procedural meshes with bmesh, drivers, ...). "
+    "For believable surfaces use PBR maps, not flat colours: vary roughness per pixel, keep metallic "
+    "near 0 (dielectric) or 1 (conductor), use normal maps for micro-relief, AO/cavity for crevices, "
+    "and true displacement for silhouette/height — see shadevane://references/pbr-materials. "
     "For complex builds: create_checkpoint before big edits, validate_scene to catch floating/clipping "
     "geometry, render_multiview(include_image=true) to inspect several angles (layout='sheet' gives one "
     "contact-sheet image), compare_renders(before, after) to judge a fix, then fix what you see. "
