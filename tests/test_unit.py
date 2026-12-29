@@ -35,6 +35,11 @@ SERVER = _load("shadevane_server_under_test", ROOT / "mcp_server" / "shadevane_m
 INSTALL_MCP = _load("shadevane_install_mcp_under_test", ROOT / "scripts" / "install_mcp.py")
 
 
+def _norm(data):
+    """Compare text files independent of CRLF/LF checkout and zip-build conventions."""
+    return data.replace(b"\r\n", b"\n")
+
+
 def _handler_signatures():
     """Parse @handler(name) function signatures from ops.py without importing bpy."""
     tree = ast.parse((ROOT / "blender_addon" / "shadevane" / "ops.py").read_text(encoding="utf-8"))
@@ -344,13 +349,14 @@ class SchemaHandlerContractTests(unittest.TestCase):
         )
 
     def test_bundled_server_copies_match_canonical(self):
-        canonical = (ROOT / "mcp_server" / "shadevane_mcp_server.py").read_bytes()
+        canonical = _norm((ROOT / "mcp_server" / "shadevane_mcp_server.py").read_bytes())
         for rel in (
             "claude/skill/shadevane/scripts/shadevane_mcp_server.py",
             "claude/plugin/shadevane/server/shadevane_mcp_server.py",
             "claude/mcpb/server/shadevane_mcp_server.py",
         ):
-            self.assertEqual((ROOT / rel).read_bytes(), canonical, f"{rel} is out of sync with the canonical server")
+            self.assertEqual(_norm((ROOT / rel).read_bytes()), canonical,
+                             f"{rel} is out of sync with the canonical server")
 
 
 class BundleTests(unittest.TestCase):
@@ -364,10 +370,11 @@ class BundleTests(unittest.TestCase):
         names = set(zf.namelist())
         for module in ("__init__.py", "ops.py", "bridge.py", "prefs.py", "ui.py"):
             self.assertIn(f"shadevane/{module}", names)
-        self.assertEqual(zf.read("shadevane/ops.py"), (ROOT / "blender_addon" / "shadevane" / "ops.py").read_bytes())
+        self.assertEqual(_norm(zf.read("shadevane/ops.py")),
+                         _norm((ROOT / "blender_addon" / "shadevane" / "ops.py").read_bytes()))
 
     def test_claude_bundles_and_mcpb(self):
-        canonical = (ROOT / "mcp_server" / "shadevane_mcp_server.py").read_bytes()
+        canonical = _norm((ROOT / "mcp_server" / "shadevane_mcp_server.py").read_bytes())
         refs = sorted(p.name for p in (ROOT / "references").glob("*.md"))
         prompts = sorted(p.name for p in (ROOT / "templates" / "prompts").glob("*.md"))
         self.assertEqual(len(refs), 7)
@@ -393,7 +400,7 @@ class BundleTests(unittest.TestCase):
         for rel, (server_path, ref_prefix, prompt_prefix) in bundles.items():
             zf = zipfile.ZipFile(ROOT / rel)
             names = zf.namelist()
-            self.assertEqual(zf.read(server_path), canonical, f"{rel}: stale server copy")
+            self.assertEqual(_norm(zf.read(server_path)), canonical, f"{rel}: stale server copy")
             self.assertEqual(
                 sorted(n[len(ref_prefix):] for n in names if n.startswith(ref_prefix) and n.endswith(".md")),
                 refs, f"{rel}: reference docs mismatch",
@@ -405,7 +412,8 @@ class BundleTests(unittest.TestCase):
 
         manifest = json.loads((ROOT / "claude" / "mcpb" / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual([t["name"] for t in manifest["tools"]], [t["name"] for t in SERVER.TOOLS])
-        self.assertEqual(json.loads(zipfile.ZipFile(ROOT / "dist" / "shadevane.mcpb").read("manifest.json")), manifest)
+        self.assertEqual(json.loads(_norm(zipfile.ZipFile(ROOT / "dist" / "shadevane.mcpb").read("manifest.json"))),
+                         json.loads(_norm((ROOT / "claude" / "mcpb" / "manifest.json").read_bytes())))
 
 
 if __name__ == "__main__":
