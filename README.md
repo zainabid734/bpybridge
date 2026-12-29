@@ -97,7 +97,7 @@ The **Shadevane** sidebar tab shows status, port, request counter, last tool, la
 
 **Yes — Shadevane.** It is an open-source MCP bridge that connects a live Blender window to
 **Codex**, **Cursor**, **Claude Desktop**, **Claude Code**, **Antigravity** and any other MCP client.
-It exposes 30 tools (scene inspection, primitives, procedural materials, scattering, modifiers,
+It exposes 31 tools (scene inspection, primitives, procedural materials, scattering, modifiers,
 cameras/lights, atmosphere presets, single and multi-angle rendering with inline images or contact
 sheets, before/after comparison images, turntable MP4 renders, keyframes, viewport screenshots,
 scene validation, checkpoints, in-session rollback & request history, export/import, save, `run_python`)
@@ -116,7 +116,7 @@ server that lets Claude, Codex, Cursor and other MCP agents drive a live Blender
 
 ### Does it work with Blender 4.x or 5.x?
 
-Yes — Blender 3.6+ is supported, and CI runs the full 60-check end-to-end suite on **4.0.2, 4.2.3, 4.5.0 and 5.0.1**.
+Yes — Blender 3.6+ is supported, and CI runs the full 64-check end-to-end suite on **4.0.2, 4.2.3, 4.5.0 and 5.0.1**.
 
 ### Does it upload my scene or need internet?
 
@@ -196,7 +196,7 @@ Prefer a single installable package instead of editing MCP config? All three are
 
 | Format | File | Best for |
 |---|---|---|
-| **Desktop extension (`.mcpb`)** | [`shadevane.mcpb`](dist/shadevane.mcpb) | Claude Desktop — 30 native tools on every chat |
+| **Desktop extension (`.mcpb`)** | [`shadevane.mcpb`](dist/shadevane.mcpb) | Claude Desktop — 31 native tools on every chat |
 | **Claude Code plugin** | [`shadevane-claude-code-plugin.zip`](dist/shadevane-claude-code-plugin.zip) · [`claude/plugin/`](claude/plugin/) | Claude Code (including the Code tab in Desktop) |
 | **Skill zip** | [`shadevane-skill.zip`](dist/shadevane-skill.zip) | Uploading a skill zip to Claude Desktop / Claude Code |
 
@@ -227,7 +227,7 @@ Sources: `claude/skill/shadevane/` (shared skill + CLI), `claude/plugin/` (marke
 
 ## Tools
 
-30 tools are exposed to the agent:
+31 tools are exposed to the agent:
 
 | Tool | What it does |
 |---|---|
@@ -236,6 +236,7 @@ Sources: `claude/skill/shadevane/` (shared skill + CLI), `claude/plugin/` (marke
 | `create_primitive` | Cube, UV sphere, ico sphere, cylinder, cone, plane, torus, monkey — with transform, shape params, material, collection, smooth shading |
 | `modify_object` | Location, rotation (degrees), scale, rename, visibility, smooth shading |
 | `delete_objects` | Delete by name, optionally with children; `auto_checkpoint=true` saves a safety copy first |
+| *All mutating tools* | Accept an optional `request_id` for idempotent retries and status tracking (up to 200 recent ids) |
 | `create_material` | Principled BSDF: base colour, metallic, roughness, emission, alpha, transmission, IOR, coat, sheen, specular |
 | `assign_material` | Assign an existing material to an object |
 | `add_modifier` | Any modifier (SUBSURF, BEVEL, ARRAY, SOLIDIFY, MIRROR, BOOLEAN, …) with property values |
@@ -251,7 +252,8 @@ Sources: `claude/skill/shadevane/` (shared skill + CLI), `claude/plugin/` (marke
 | `create_checkpoint` | Save a `.blend` snapshot **copy** before risky edits — the open scene is unchanged |
 | `list_checkpoints` | List checkpoints created in this bridge session (up to 50) with existence and size |
 | `restore_checkpoint` | Roll the open session back to a checkpoint by name (or any `.blend` path); a pre-restore safety copy is saved first, and the reopen is deferred so the reply and bridge stay healthy |
-| `get_request_history` | Recent mutating calls (method, ok, timestamp, error) for auditing before retries; never includes tokens |
+| `get_request_history` | Recent mutating calls (method, `request_id`, ok, timestamp, error) for auditing before retries; never includes tokens |
+| `get_request_status` | Look up a `request_id` (queued/running/done/failed/cancelled, timestamps, compact result summary); served without blocking on a busy render |
 | `validate_scene` | Read-only audit for floating objects, intersections, missing materials, degenerate scale and temp objects |
 | `scatter_objects` | Seeded procedural scatter with raycast surface snapping, spacing, jitter and linked instances; `auto_checkpoint=true` covers scatters of 20+ objects |
 | `build_material` | Procedural weathered shaders from 11 presets (plaster, brick, wood, rust, asphalt, glass, …) |
@@ -266,7 +268,7 @@ Sources: `claude/skill/shadevane/` (shared skill + CLI), `claude/plugin/` (marke
 
 ## Prompt templates & agent references
 
-Shadevane ships **templates and references** that help agents use all 30 tools correctly and
+Shadevane ships **templates and references** that help agents use all 31 tools correctly and
 safely — plan before big builds, inspect visually from multiple angles, and checkpoint before
 risky edits:
 
@@ -274,7 +276,7 @@ risky edits:
 |---|---|
 | [`templates/AGENTS.md`](templates/AGENTS.md) | Drop-in rules file for Codex (`AGENTS.md`), Claude Code (`CLAUDE.md`), Cursor (`.cursorrules`), etc. |
 | [`templates/prompts/`](templates/prompts/) | 7 copy-paste task prompts: product shot, low-poly asset, safe scene edit, material/lighting study, turntable animation, export deliverable, **complete environment** |
-| [`references/tool-cookbook.md`](references/tool-cookbook.md) | Exact JSON arguments for all 30 tools |
+| [`references/tool-cookbook.md`](references/tool-cookbook.md) | Exact JSON arguments for all 31 tools |
 | [`references/advanced-tools.md`](references/advanced-tools.md) | Presets and recipes for validation, scatter, procedural materials and atmosphere |
 | [`references/visual-inspection.md`](references/visual-inspection.md) | Multi-angle feedback loop: cheap preview → LOOK → list defects → fix → re-preview |
 | [`references/environment-composition.md`](references/environment-composition.md) | Spatial planning, scale anchors, layered builds for rooms / streets / landscapes |
@@ -355,13 +357,13 @@ shadevane/
 ```
 
 ```bash
-python tests/e2e_test.py                  # 60 checks against real Blender (headless, isolated profile)
+python tests/e2e_test.py                  # 64 checks against real Blender (headless, isolated profile)
 python examples/demo_scene.py             # build the demo scene in your open Blender session
 python scripts/build_addon.py             # rebuild dist/shadevane-0.6.0.zip
 python scripts/build_claude_bundles.py    # rebuild the Claude .mcpb / skill zip / plugin zip
 ```
 
-The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 30 tools, MCP resources and prompts (7 each), Cycles render (single and multi-angle image blocks, a labelled contact sheet with one image block), a before/after comparison image, an MP4 turntable with state restoration, keyframe insert/interpolate/delete, glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints (auto-checkpoint, in-session restore, pre-restore safety copy) & request history, scene validation, seeded scatter, procedural materials, atmosphere presets, `run_python` error paths, token rejection, and malformed requests.
+The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 31 tools, MCP resources and prompts (7 each), Cycles render (single and multi-angle image blocks, a labelled contact sheet with one image block), a before/after comparison image, an MP4 turntable with state restoration, keyframe insert/interpolate/delete, glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints (auto-checkpoint, in-session restore, pre-restore safety copy), request ids / idempotency / status & history, scene validation, seeded scatter, procedural materials, atmosphere presets, `run_python` error paths, token rejection, and malformed requests.
 
 **Adding a tool** takes three edits: a `@handler("name")` function in `ops.py`, a schema entry in `TOOLS` in `shadevane_mcp_server.py`, and a test step in `tests/e2e_test.py`.
 

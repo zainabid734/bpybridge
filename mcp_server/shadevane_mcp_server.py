@@ -120,9 +120,11 @@ def _post(url, token, payload, timeout):
         return json.loads(resp.read().decode("utf-8"))
 
 
-def call_bridge(method, params=None, timeout=None):
+def call_bridge(method, params=None, timeout=None, request_id=None):
     """Call one RPC method on the Blender bridge and return its result."""
     payload = {"method": method, "params": params or {}}
+    if request_id:
+        payload["request_id"] = request_id
     if timeout:
         payload["timeout"] = float(timeout)
     wait = float(timeout or DEFAULT_TIMEOUT)
@@ -670,10 +672,28 @@ TOOLS = [
     },
     {
         "name": "get_request_history",
-        "description": "Return recent mutating requests (method, timestamp, ok/error) for auditing and checkpoint planning. Never includes tokens.",
+        "description": (
+            "Return recent mutating requests (method, request_id, timestamp, ok/error) for auditing "
+            "and checkpoint planning. Never includes tokens."
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Maximum entries to return (default 25)."}},
+        },
+    },
+    {
+        "name": "get_request_status",
+        "description": (
+            "Look up a client-supplied request_id: returns status (queued/running/done/failed/cancelled), "
+            "timestamps, ok/error and a compact result summary. Use after a timed-out call to find out "
+            "whether Blender finished the work; up to 200 recent ids are tracked per bridge session."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["request_id"],
+            "properties": {
+                "request_id": {"type": "string", "description": "The id passed to a mutating tool call (see get_request_history)."},
+            },
         },
     },
     {
@@ -788,6 +808,23 @@ TOOLS = [
 
 TOOL_MAP = {tool["name"]: tool for tool in TOOLS}
 
+# Optional idempotency/status id on every mutating tool. Read-only tools stay clean.
+_READ_ONLY_TOOLS = frozenset({
+    "ping", "get_scene_info", "get_viewport_screenshot", "list_checkpoints",
+    "get_request_history", "get_request_status", "render_multiview", "render_turntable",
+    "compare_renders", "validate_scene",
+})
+for _tool in TOOLS:
+    if _tool["name"] not in _READ_ONLY_TOOLS:
+        _tool["inputSchema"].setdefault("properties", {})["request_id"] = {
+            "type": "string", "minLength": 1, "maxLength": 128,
+            "description": (
+                "Optional client-supplied id for idempotency and status tracking. Reusing the same "
+                "id (with the same arguments) returns the original result instead of re-running; "
+                "check progress with get_request_status. Up to 200 recent ids are kept."
+            ),
+        }
+
 INSTRUCTIONS = (
     "You control a live Blender session through these tools. Start with get_scene_info to see what exists. "
     "Prefer the high-level tools (create_primitive, modify_object, add_modifier, create_material, "
@@ -801,6 +838,8 @@ INSTRUCTIONS = (
     "If a build goes wrong, restore_checkpoint(name=...) reopens the snapshot in the same session "
     "(a safety copy of the current scene is saved first); delete_objects and large scatter_objects "
     "accept auto_checkpoint=true for the same protection. "
+    "Pass request_id on mutating calls for idempotent retries and use get_request_status(request_id) "
+    "to check whether a timed-out render actually finished; get_request_history lists recent ids. "
     "Units are metres, rotations are in degrees, colours are hex strings like '#ff8800' or linear RGB lists. "
     "Relative file paths are written to the bridge's output folder; absolute paths are used as-is. "
     "Errors come back as tool results with isError=true - read them and adjust. "
@@ -1070,13 +1109,16 @@ def handle_tool_call(params):
     if not isinstance(args, dict):
         return _tool_error("Tool 'arguments' must be an object.")
     args = dict(args)
+    # get_request_status takes request_id as its own argument; other tools treat it
+    # as a transport-level idempotency key and strip it from the handler params.
+    request_id = args.pop("request_id", None) if name != "get_request_status" else None
     timeout = args.pop("timeout", None) or spec.get("timeout") or DEFAULT_TIMEOUT
     if name in ("render_image", "render_multiview", "render_turntable", "compare_renders"):
         include_image = bool(args.pop("include_image", False))
         if include_image:
             args["return_base64"] = True
     try:
-        result = call_bridge(name, args, timeout=float(timeout))
+        result = call_bridge(name, args, request_id=request_id, timeout=float(timeout))
     except BridgeUnavailable as exc:
         return _tool_error(str(exc))
     except BridgeError as exc:

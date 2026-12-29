@@ -15,7 +15,7 @@ Use the `shadevane` MCP tools when they are available (names: `get_scene_info`, 
 `create_primitive`, `modify_object`, `delete_objects`, `create_material`, `assign_material`,
 `add_modifier`, `create_camera`, `add_light`, `set_render_settings`, `render_image`,
 `render_multiview`, `compare_renders`, `render_turntable`, `keyframe_object`, `get_viewport_screenshot`, `export_scene`, `import_scene`, `save_blend`,
-`select_objects`, `create_checkpoint`, `list_checkpoints`, `restore_checkpoint`, `get_request_history`,
+`select_objects`, `create_checkpoint`, `list_checkpoints`, `restore_checkpoint`, `get_request_history`, `get_request_status`,
 `validate_scene`, `scatter_objects`, `build_material`, `set_atmosphere`, `ping`).
 
 If no `shadevane` tools are exposed, use the bundled CLI (this skill's folder is the one containing
@@ -23,7 +23,7 @@ this `SKILL.md`):
 
 ```bash
 python scripts/shadevane_cli.py check            # connection + scene summary
-python scripts/shadevane_cli.py tools            # list the 30 tools
+python scripts/shadevane_cli.py tools            # list the 31 tools
 python scripts/shadevane_cli.py schema <tool>    # full parameter schema
 python scripts/shadevane_cli.py scene --detail summary
 python scripts/shadevane_cli.py call <tool> '{"json": "args"}'
@@ -65,7 +65,9 @@ inspect → plan / approval → checkpoint → build with high-level tools
 ```
 
 - **Checkpoint first**: `create_checkpoint` before big batches or deletions; use
-  `get_request_history` before retrying a batch so you don't duplicate a partial run.
+  `get_request_history` before retrying a batch so you don't duplicate a partial run. Pass a unique
+  `request_id` on mutating calls and check `get_request_status(request_id)` after a timeout to see
+  whether Blender finished the work (it answers even while a long render is running).
   If a step ruins the scene, `restore_checkpoint(name=...)` rolls back in-session — it replies
   before the file reopens, so poll `ping` until `last_restore.ok` is true before continuing.
 - **Preview cheaply and from several angles**: `render_multiview` with
@@ -164,7 +166,7 @@ exported/saved files are (full paths), and anything you noticed but didn't touch
 
 Read these when you need exact parameters or recipes (they sit next to this `SKILL.md`):
 
-- `references/tool-cookbook.md` — copy-paste JSON arguments for all 30 tools
+- `references/tool-cookbook.md` — copy-paste JSON arguments for all 31 tools
 - `references/advanced-tools.md` — validate_scene, scatter_objects, build_material, set_atmosphere recipes
 - `references/visual-inspection.md` — multi-angle feedback loop, defect checklist, multiview recipes
 - `references/environment-composition.md` — spatial planning, layers, scale anchors, room/street/vegetation recipes

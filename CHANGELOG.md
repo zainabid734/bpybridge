@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- **Request IDs, idempotency and `get_request_status`** — every mutating tool accepts an optional
+  `request_id` (1-128 chars); the bridge tracks up to 200 recent ids with status
+  (`queued` / `running` / `done` / `failed` / `cancelled`), timestamps, ok/error, a compact
+  `result_summary` and a `replay_count`. Replaying an id with the same arguments returns the original
+  result (waiting on the same in-flight job if still running) instead of double-executing; reusing an
+  id with different arguments is rejected. `get_request_status` and `get_request_history` are served
+  on the HTTP thread so they work even while Blender's main thread is busy in a long render.
+  `get_request_history` entries now include `request_id`.
+- End-to-end suite expanded from 60 to **64** checks (schema exposure, idempotent replay and
+  argument-mismatch rejection, observed `queued -> running -> done` transitions during an in-flight
+  call, compact result summary, and unknown/missing/invalid id errors).
+
+### Changed
+
+- Docs, skill, prompt templates and the landing page updated for **31 tools**.
+
 ### Fixed
 
 - **Blender 5.0.1: `render_turntable` failed with `enum "FFMPEG" not found`.** Blender 5.0 split

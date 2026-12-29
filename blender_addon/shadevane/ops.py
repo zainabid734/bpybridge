@@ -2351,6 +2351,21 @@ def op_get_request_history(limit=25):
     }
 
 
+@handler("get_request_status")
+def op_get_request_status(request_id=None):
+    """Return the status and result summary of a tracked request_id."""
+    if request_id is None or not str(request_id).strip():
+        raise OpError("Provide 'request_id' (from a mutating tool call or get_request_history).")
+    rec = bridge.get_request_record(request_id)
+    if rec is None:
+        raise OpError(
+            f"Unknown request_id '{str(request_id).strip()}'. Up to "
+            f"{bridge.MAX_TRACKED_REQUESTS} recent ids are tracked per bridge session; "
+            "see get_request_history for recorded mutating calls."
+        )
+    return rec
+
+
 # ---------------------------------------------------------------------------
 # High-leverage quality tools (0.4.0)
 # ---------------------------------------------------------------------------

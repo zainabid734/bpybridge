@@ -1,11 +1,12 @@
 # Tool cookbook
 
-Exact call shapes for all 30 `shadevane` MCP tools. Use these when you want a reliable starting
+Exact call shapes for all 31 `shadevane` MCP tools. Use these when you want a reliable starting
 point instead of guessing parameter names. In Claude/Codex the tools are called directly; with the
 CLI fallback the same JSON goes into `python scripts/shadevane_cli.py call <tool> '<json>'`.
 
 Conventions: metres, **Z up**, rotations in **degrees (Euler XYZ)**, colours as hex `'#rrggbb'`
-(sRGB) or linear `[r, g, b]`. Always give created objects a descriptive `name`.
+(sRGB) or linear `[r, g, b]`. Always give created objects a descriptive `name`. Every mutating
+tool accepts an optional `request_id` for idempotent retries and status tracking (see section 9).
 
 ## 1. Inspect
 
@@ -236,8 +237,18 @@ but prefer the high-level tools when they cover the job.
 ```
 
 ```json
-// get_request_history — recent mutating calls (method, ok, timestamp, error); read-only calls excluded
+// get_request_history — recent mutating calls (method, request_id, ok, timestamp, error)
 {"limit": 25}
+
+// get_request_status — check a request_id (queued/running/done/failed/cancelled)
+// served on the HTTP thread, so it works while Blender's main thread is busy in a long render
+{"request_id": "scene_build_phase1"}
+// reply: request_id, method, status, created_at, started_at, finished_at, ok, error,
+//        result_summary (compact), replay_count. Unknown id -> OpError.
+
+// idempotency: attach request_id to any mutating call; retrying with the same id and
+// arguments returns the original result instead of running twice
+{"type": "cube", "name": "Hero", "request_id": "create_hero_01"}
 ```
 
 Checkpoints are safe `.blend` copies made with `save_as_mainfile(copy=True)`; creating one does

@@ -123,7 +123,11 @@
     },
     {
       "name": "get_request_history",
-      "description": "Return recent mutating requests (method, timestamp, ok/error) for auditing and checkpoint planning."
+      "description": "Return recent mutating requests (method, request_id, timestamp, ok/error) for auditing and checkpoint planning."
+    },
+    {
+      "name": "get_request_status",
+      "description": "Look up a client-supplied request_id: returns status (queued/running/done/failed/cancelled), timestamps, ok/error and a compact result summary."
     },
     {
       "name": "validate_scene",

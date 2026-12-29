@@ -216,7 +216,7 @@ def main(argv=None):
             "set_render_settings", "render_image", "get_viewport_screenshot", "export_scene",
             "import_scene", "save_blend", "select_objects", "ping",
             "render_multiview", "render_turntable", "keyframe_object", "compare_renders", "create_checkpoint",
-            "list_checkpoints", "restore_checkpoint", "get_request_history",
+            "list_checkpoints", "restore_checkpoint", "get_request_history", "get_request_status",
             "validate_scene", "scatter_objects", "build_material", "set_atmosphere",
         }
         assert expected <= names, f"missing: {expected - names}"
@@ -782,11 +782,101 @@ def main(argv=None):
         assert "create_primitive" in methods, methods
         assert "render_multiview" not in methods and "ping" not in methods, methods
         for item in data["history"]:
-            assert set(item) == {"method", "ok", "timestamp", "error"}, item
+            assert set(item) == {"method", "ok", "timestamp", "error", "request_id"}, item
             assert isinstance(item["ok"], bool) and isinstance(item["timestamp"], (int, float)), item
-        return f"{data['count']} mutating calls recorded, read-only excluded"
+        return f"{data['count']} mutating calls recorded with request_id, read-only excluded"
 
     check("get_request_history audits mutating calls", t_request_history)
+
+    # ---- request IDs, idempotency and status -------------------------------
+    def t_request_id_schema():
+        res = mcp.request("tools/list")["result"]["tools"]
+        assert len(res) == 31, f"expected 31 tools, got {len(res)}"
+        by = {t["name"]: t for t in res}
+        for mutating in ("create_primitive", "delete_objects", "run_python", "render_image", "get_request_status"):
+            assert "request_id" in by[mutating]["inputSchema"]["properties"], mutating
+        for ro in ("get_scene_info", "ping", "list_checkpoints", "get_request_history",
+                   "render_multiview", "render_turntable", "compare_renders", "validate_scene"):
+            assert "request_id" not in by[ro]["inputSchema"]["properties"], ro
+        return "31 tools; request_id on mutating tools only"
+
+    check("request_id is exposed on mutating tools only", t_request_id_schema)
+
+    def t_request_id_idempotency():
+        rid = "e2e-idem-create"
+        before = jdata(tool("get_scene_info"))["object_count"]
+        args = {"type": "cube", "name": "IdemCube", "location": [7, 7, 1], "request_id": rid}
+        first = jdata(tool("create_primitive", args))
+        second = jdata(tool("create_primitive", args))
+        assert first == second, (first, second)
+        after = jdata(tool("get_scene_info"))["object_count"]
+        assert after == before + 1, (before, after)
+        st = jdata(tool("get_request_status", {"request_id": rid}))
+        assert st["status"] == "done" and st["ok"] is True and st["replay_count"] == 1, st
+        assert st["method"] == "create_primitive" and st["result_summary"].get("name") == "IdemCube", st
+        assert st["created_at"] <= st["started_at"] <= st["finished_at"], st
+        hist = jdata(tool("get_request_history", {"limit": 100}))["history"]
+        matches = [h for h in hist if h["request_id"] == rid]
+        assert len(matches) == 1 and matches[0]["ok"] is True, matches
+        assert set(matches[0]) == {"method", "ok", "timestamp", "error", "request_id"}, matches[0]
+        # Reusing an id with different arguments is rejected, not replayed blindly.
+        out = tool("create_primitive", {"type": "cube", "name": "OtherCube", "request_id": rid})
+        assert out["is_error"] and "already used for a different call" in out["text"], out["text"][:300]
+        jdata(tool("delete_objects", {"names": ["IdemCube"]}))
+        return "duplicate id replayed without double-executing; mismatch rejected; status=done"
+
+    check("request_id makes mutating calls idempotent", t_request_id_idempotency)
+
+    def t_request_status_transitions():
+        rid = "e2e-status-sleep"
+        box = {}
+
+        def _post():
+            box["resp"] = _http(
+                "POST", base + "/rpc",
+                {"method": "run_python",
+                 "params": {"code": "import time\ntime.sleep(0.7)\nresult = 'slept'"},
+                 "request_id": rid, "timeout": 60},
+                headers={"X-Bridge-Token": discovery["token"]}, timeout=60,
+            )
+
+        th = threading.Thread(target=_post, daemon=True)
+        th.start()
+        seen = []
+        deadline = time.time() + 12
+        while time.time() < deadline:
+            out = tool("get_request_status", {"request_id": rid})
+            # The background POST may not have reached the bridge yet.
+            if out["is_error"] and "Unknown request_id" in out["text"]:
+                time.sleep(0.02)
+                continue
+            st = jdata(out)
+            seen.append(st["status"])
+            if st["status"] in ("done", "failed", "cancelled"):
+                break
+            time.sleep(0.05)
+        th.join(timeout=20)
+        assert box.get("resp", (0, {}))[0] == 200, box
+        assert seen[-1] == "done", seen
+        assert any(s in ("queued", "running") for s in seen), f"never observed in-flight status: {seen}"
+        st = jdata(tool("get_request_status", {"request_id": rid}))
+        assert st["status"] == "done" and st["started_at"] and st["finished_at"], st
+        assert st["result_summary"].get("result") == "slept", st
+        return f"observed {' -> '.join(dict.fromkeys(seen))}; result_summary captured"
+
+    check("get_request_status observes queued/running -> done", t_request_status_transitions)
+
+    def t_request_status_unknown():
+        out = tool("get_request_status", {"request_id": "never-used-id"})
+        assert out["is_error"] and "Unknown request_id" in out["text"], out["text"][:300]
+        out = tool("get_request_status", {})
+        assert out["is_error"] and "Provide 'request_id'" in out["text"], out["text"][:300]
+        status, data = _http("POST", base + "/rpc", {"method": "ping", "params": {}, "request_id": "   "},
+                             headers={"X-Bridge-Token": discovery["token"]})
+        assert status == 400 and "request_id" in data["error"]["message"], (status, data)
+        return "unknown id, missing id and blank id all rejected cleanly"
+
+    check("get_request_status rejects unknown and invalid ids", t_request_status_unknown)
 
     # ---- quality tools ----------------------------------------------------
     def t_validate_scene():

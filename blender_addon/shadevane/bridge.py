@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import atexit
 import collections
+import hashlib
 import json
 import os
 import queue
@@ -34,6 +35,7 @@ PORT_SCAN_RANGE = 20
 DEFAULT_TIMEOUT = 120.0
 MAX_TIMEOUT = 3600.0
 MAX_BODY_BYTES = 64 * 1024 * 1024
+MAX_TRACKED_REQUESTS = 200
 PUMP_INTERVAL = 0.05
 # Delay between replying to restore_checkpoint and reopening the .blend, so the
 # HTTP response is flushed before the main database is replaced.
@@ -44,11 +46,12 @@ DISCOVERY_FILENAME = "shadevane.json"
 class Job:
     """A single RPC call waiting for the main thread to execute it."""
 
-    __slots__ = ("method", "params", "done", "response", "cancelled")
+    __slots__ = ("method", "params", "request_id", "done", "response", "cancelled")
 
-    def __init__(self, method, params):
+    def __init__(self, method, params, request_id=None):
         self.method = method
         self.params = params
+        self.request_id = request_id
         self.done = threading.Event()
         self.response = None
         self.cancelled = False
@@ -68,6 +71,7 @@ class _State:
         self.last_error = None
         self.checkpoints = collections.deque(maxlen=50)  # latest-first dicts
         self.request_history = collections.deque(maxlen=200)
+        self.requests = {}  # request_id -> status record (+ live Job, under self.lock)
         self.pending_open = None  # .blend reopen queued for a later pump tick
         self.last_restore = None  # outcome of the most recent restore_checkpoint
 
@@ -76,9 +80,66 @@ _state = _State()
 _jobs = queue.Queue()
 _READ_ONLY_METHODS = frozenset({
     "ping", "get_scene_info", "get_viewport_screenshot", "list_checkpoints",
-    "get_request_history", "render_multiview", "render_turntable", "compare_renders",
-    "validate_scene",
+    "get_request_history", "get_request_status", "render_multiview", "render_turntable",
+    "compare_renders", "validate_scene",
 })
+
+
+# ---------------------------------------------------------------------------
+# Request tracking / idempotency
+# ---------------------------------------------------------------------------
+
+def _params_key(method, params):
+    """Stable digest of a call's method + params, used to detect id reuse."""
+    blob = json.dumps({"method": method, "params": params}, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+def _clip(value, limit=200):
+    text = str(value)
+    return text if len(text) <= limit else text[: limit - 1] + "\u2026"
+
+
+def _summarize_result(result):
+    """Small JSON-safe summary of a result for get_request_status (no base64/large arrays)."""
+    if not isinstance(result, dict):
+        return {"value": _clip(result)} if result is not None else None
+    skip = {"base64", "images", "positions", "objects", "history", "checkpoints", "issues", "bounds"}
+    out = {}
+    for key, value in result.items():
+        if key in skip:
+            continue
+        if isinstance(value, (str, int, float, bool)) or value is None:
+            out[key] = _clip(value) if isinstance(value, str) else value
+        elif isinstance(value, (list, tuple, dict)) and len(value) <= 8:
+            out[key] = f"<{type(value).__name__} len={len(value)}>"
+        if len(out) >= 12:
+            out["_truncated"] = True
+            break
+    return out
+
+
+def _prune_requests():
+    """Drop the oldest finished records once the tracking table is full."""
+    if len(_state.requests) <= MAX_TRACKED_REQUESTS:
+        return
+    for rid in list(_state.requests):
+        if len(_state.requests) <= MAX_TRACKED_REQUESTS:
+            break
+        rec = _state.requests[rid]
+        if rec["status"] in ("queued", "running"):
+            continue
+        del _state.requests[rid]
+
+
+def get_request_record(request_id):
+    """Return a public copy of a tracked request's status record, or None."""
+    key = str(request_id).strip() if request_id is not None else ""
+    with _state.lock:
+        rec = _state.requests.get(key)
+        if rec is None:
+            return None
+        return {k: v for k, v in rec.items() if k not in ("job", "params_key")}
 
 
 # ---------------------------------------------------------------------------
@@ -106,6 +167,11 @@ def pump():
                 break
             if job.cancelled:
                 continue
+            with _state.lock:
+                rec = _state.requests.get(job.request_id) if job.request_id else None
+                if rec is not None and rec["status"] == "queued":
+                    rec["status"] = "running"
+                    rec["started_at"] = time.time()
             try:
                 job.response = ops.execute(job.method, job.params)
             except Exception:  # noqa: BLE001 - never let a job kill the timer
@@ -121,12 +187,20 @@ def pump():
                 message = str((job.response.get("error") or {}).get("message", ""))
                 error = message[:200]
                 _state.last_error = f"{job.method}: {message[:300]}"
+            with _state.lock:
+                if rec is not None:
+                    rec["status"] = "done" if ok else "failed"
+                    rec["finished_at"] = time.time()
+                    rec["ok"] = ok
+                    rec["error"] = error
+                    rec["result_summary"] = _summarize_result(job.response.get("result")) if ok else None
             if job.method not in _READ_ONLY_METHODS:
                 _state.request_history.appendleft({
                     "method": job.method,
                     "ok": ok,
                     "timestamp": time.time(),
                     "error": error,
+                    "request_id": job.request_id,
                 })
             job.done.set()
     except Exception:  # noqa: BLE001
@@ -354,6 +428,16 @@ class _Handler(BaseHTTPRequestHandler):
         if not isinstance(params, dict):
             self._send(400, {"ok": False, "error": {"type": "BadRequest", "message": "'params' must be an object."}})
             return
+        raw_id = payload.get("request_id")
+        request_id = None
+        if raw_id is not None:
+            if not isinstance(raw_id, str) or not raw_id.strip() or len(raw_id.strip()) > 128:
+                self._send(400, {
+                    "ok": False,
+                    "error": {"type": "BadRequest", "message": "'request_id' must be a non-empty string of at most 128 characters."},
+                })
+                return
+            request_id = raw_id.strip()
         try:
             timeout = float(payload.get("timeout") or DEFAULT_TIMEOUT)
         except (TypeError, ValueError):
@@ -367,10 +451,83 @@ class _Handler(BaseHTTPRequestHandler):
             )
             return
 
-        job = Job(method, params)
-        _jobs.put(job)
+        # Status and history are served right on the HTTP thread, not queued on
+        # Blender's main thread: a long render must not block its own status query.
+        if method in ("get_request_status", "get_request_history"):
+            if method == "get_request_status":
+                rid = params.get("request_id")
+                if rid is None or not str(rid).strip():
+                    self._send(200, {"ok": False, "error": {
+                        "type": "OpError",
+                        "message": "Provide 'request_id' (from a mutating tool call or get_request_history).",
+                    }})
+                    return
+                rec = get_request_record(rid)
+                if rec is None:
+                    self._send(200, {"ok": False, "error": {
+                        "type": "OpError",
+                        "message": (
+                            f"Unknown request_id '{str(rid).strip()}'. Up to {MAX_TRACKED_REQUESTS} "
+                            "recent ids are tracked per bridge session; see get_request_history "
+                            "for recorded mutating calls."
+                        ),
+                    }})
+                    return
+                self._send(200, {"ok": True, "result": rec})
+                return
+            with _state.lock:
+                try:
+                    limit = max(1, min(int(params.get("limit", 25)), 100))
+                except (TypeError, ValueError):
+                    limit = 25
+                items = list(_state.request_history)[:limit]
+                result = {"count": len(items), "total_served": _state.requests_served, "history": items}
+            self._send(200, {"ok": True, "result": result})
+            return
+
+        params_key = _params_key(method, params) if request_id else None
+        reuse_error = None
+        with _state.lock:
+            rec = _state.requests.get(request_id) if request_id else None
+            if rec is not None:
+                if rec["params_key"] != params_key:
+                    reuse_error = (
+                        f"request_id '{request_id}' was already used for a different call; "
+                        "use a fresh request_id."
+                    )
+                else:
+                    rec["replay_count"] += 1
+                    job = rec["job"]
+                    replay = True
+            else:
+                job = Job(method, params, request_id=request_id)
+                replay = False
+                if request_id:
+                    _state.requests[request_id] = {
+                        "request_id": request_id,
+                        "method": method,
+                        "params_key": params_key,
+                        "status": "queued",
+                        "created_at": time.time(),
+                        "started_at": None,
+                        "finished_at": None,
+                        "ok": None,
+                        "error": None,
+                        "result_summary": None,
+                        "replay_count": 0,
+                        "job": job,
+                    }
+                    _prune_requests()
+                _jobs.put(job)
+        if reuse_error is not None:
+            self._send(400, {"ok": False, "error": {"type": "BadRequest", "message": reuse_error}})
+            return
         if not job.done.wait(timeout):
             job.cancelled = True
+            with _state.lock:
+                if rec is not None and rec["status"] == "queued":
+                    rec["status"] = "cancelled"
+                    rec["finished_at"] = time.time()
             self._send(
                 504,
                 {
@@ -380,13 +537,17 @@ class _Handler(BaseHTTPRequestHandler):
                         "message": (
                             f"Blender did not finish '{method}' within {timeout:.0f}s. "
                             "If Blender is busy (modal dialog, long render) the work may still "
-                            "complete later. Increase the timeout parameter for long operations."
+                            "complete later. Check get_request_status(request_id=...) if you sent one. "
+                            "Increase the timeout parameter for long operations."
                         ),
                     },
                 },
             )
             return
-        self._send(200, job.response)
+        response = dict(job.response)
+        if replay:
+            response["idempotent_replay"] = True
+        self._send(200, response)
 
 
 class _Server(ThreadingHTTPServer):
@@ -483,6 +644,7 @@ def start_server(port=None, require_token=True, token=None):
         _state.last_method = None
         _state.pending_open = None
         _state.last_restore = None
+        _state.requests = {}
         _state.thread = threading.Thread(
             target=server.serve_forever,
             kwargs={"poll_interval": 0.2},

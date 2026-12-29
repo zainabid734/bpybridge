@@ -40,6 +40,10 @@ scene as shared property. Follow this checklist on every task.
       operators, which can crash Blender 4.0 on heavy meshes. One object at a time.
 - [ ] Before retrying a large batch, call `get_request_history` so you don't duplicate a run
       that partially succeeded.
+- [ ] For long or background renders/builds, pass a unique `request_id` on mutating calls. If a call
+      times out, `get_request_status(request_id)` reports `queued` / `running` / `done` / `failed` /
+      `cancelled` with timestamps and a compact result summary — it is answered even while Blender's
+      main thread is busy, so you won't accidentally duplicate a render that already finished.
 - [ ] If a change went wrong, `restore_checkpoint` returns `scheduled: true` before the file opens;
       wait for `ping.last_restore.ok == true` (and `file` pointing at the checkpoint) before
       building again. The `pre_restore_*` copy from `list_checkpoints` undoes the rollback itself.
