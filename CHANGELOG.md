@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Blender 5.0.1: `render_turntable` failed with `enum "FFMPEG" not found`.** Blender 5.0 split
+  `image_settings` into `media_type` (`IMAGE` / `VIDEO` / `MULTI_LAYER_IMAGE`) and a media-specific
+  `file_format` enum; `FFMPEG` only exists while `media_type='VIDEO'` and still formats only while
+  it is `IMAGE`. A new `_set_output_format` helper switches `media_type` before setting
+  `file_format` (used by `render_turntable`, `render_image` and `set_render_settings`), and every
+  render tool now snapshots and restores `media_type` alongside `file_format`. Older Blender
+  versions without `media_type` are unaffected.
+
 ## [0.6.0] - 2026-12-29
 
 ### Added

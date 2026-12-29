@@ -1123,7 +1123,7 @@ def op_set_render_settings(
         fmt = str(output_format).upper().strip()
         if fmt not in {"PNG", "JPEG", "BMP", "TIFF", "WEBP"}:
             raise OpError("output_format must be one of PNG, JPEG, BMP, TIFF, WEBP.")
-        r.image_settings.file_format = fmt
+        _set_output_format(r, fmt)
     if camera is not None:
         cam = _get_object(camera)
         if cam.type != "CAMERA":
@@ -1149,6 +1149,26 @@ def _get_attr_safe(obj, name, default=None):
         return default
 
 
+def _set_output_format(r, fmt):
+    """Set the render output format, switching Blender 5.0+'s ``media_type`` when needed.
+
+    Blender 5.0 split output into ``media_type`` ('IMAGE' / 'VIDEO' / 'MULTI_LAYER_IMAGE')
+    and a media-specific ``file_format`` enum: 'FFMPEG' only exists while ``media_type`` is
+    'VIDEO', and still formats like 'PNG' only while it is 'IMAGE'.  On 4.x and older there
+    is no ``media_type`` property and the plain assignment is enough.
+    """
+    image_settings = r.image_settings
+    media_type = _get_attr_safe(image_settings, "media_type")
+    if media_type is not None:
+        wanted = "VIDEO" if str(fmt).upper() == "FFMPEG" else "IMAGE"
+        if media_type != wanted:
+            try:
+                image_settings.media_type = wanted
+            except (AttributeError, TypeError, ValueError):
+                pass
+    image_settings.file_format = fmt
+
+
 def _snapshot_render_state(scene):
     """Capture the render/frame/output settings the render tools may temporarily override."""
     r = scene.render
@@ -1170,6 +1190,7 @@ def _snapshot_render_state(scene):
         "use_file_extension": r.use_file_extension,
         "filepath": r.filepath,
         "file_format": r.image_settings.file_format,
+        "media_type": _get_attr_safe(r.image_settings, "media_type"),
         "quality": _get_attr_safe(r.image_settings, "quality", 92),
         "cycles_samples": getattr(cycles, "samples", None) if cycles is not None else None,
         "eevee_samples": getattr(eevee, "taa_render_samples", None) if eevee is not None else None,
@@ -1196,6 +1217,13 @@ def _restore_render_state(scene, saved):
     r.fps_base = saved["fps_base"]
     r.use_file_extension = saved["use_file_extension"]
     r.filepath = saved["filepath"]
+    # Restore media_type (Blender 5.0+) before file_format: the format enum depends on it.
+    saved_media_type = saved.get("media_type")
+    if saved_media_type is not None and _get_attr_safe(r.image_settings, "media_type") is not None:
+        try:
+            r.image_settings.media_type = saved_media_type
+        except (AttributeError, TypeError, ValueError):
+            pass
     r.image_settings.file_format = saved["file_format"]
     try:
         r.image_settings.quality = saved["quality"]
@@ -1247,7 +1275,7 @@ def op_render_image(
             raise OpError("No camera in the scene. Create one with create_camera, then render again.")
         path = _resolve_path(filepath, f"render_{time.strftime('%Y%m%d-%H%M%S')}.png")
         ext = os.path.splitext(path)[1].lower()
-        r.image_settings.file_format = "JPEG" if ext in (".jpg", ".jpeg") else "PNG"
+        _set_output_format(r, "JPEG" if ext in (".jpg", ".jpeg") else "PNG")
         if r.image_settings.file_format == "JPEG":
             r.image_settings.quality = 92
         r.filepath = path
@@ -1883,6 +1911,7 @@ def op_render_multiview(
         "camera": scene.camera,
         "filepath": r.filepath,
         "file_format": r.image_settings.file_format,
+        "media_type": _get_attr_safe(r.image_settings, "media_type"),
         "engine": r.engine,
         "resolution_x": r.resolution_x,
         "resolution_y": r.resolution_y,
@@ -1931,6 +1960,11 @@ def op_render_multiview(
     finally:
         scene.camera = saved["camera"]
         r.filepath = saved["filepath"]
+        if saved.get("media_type") is not None and _get_attr_safe(r.image_settings, "media_type") is not None:
+            try:
+                r.image_settings.media_type = saved["media_type"]
+            except (AttributeError, TypeError, ValueError):
+                pass
         r.image_settings.file_format = saved["file_format"]
         r.engine = saved["engine"]
         r.resolution_x = saved["resolution_x"]
@@ -2082,7 +2116,7 @@ def op_render_turntable(
         # Assign the full .mp4 path: a bare stem makes Blender append a "0001-0024" frame suffix.
         r.filepath = out_path
         r.use_file_extension = True
-        r.image_settings.file_format = "FFMPEG"
+        _set_output_format(r, "FFMPEG")
         ffmpeg = getattr(r, "ffmpeg", None)
         if ffmpeg is not None:
             for key, value in (

@@ -7,6 +7,7 @@ Shadevane supports **Blender 3.6 → 5.x** (CI-tested on 4.0.2, 4.2.3, 4.5.0 and
 |---|---|
 | **Render engine names** | 3.6/4.0 use `BLENDER_EEVEE`; 4.2+ renamed it `BLENDER_EEVEE_NEXT` (and 5.x may change again). Just pass `engine='EEVEE'` or `'CYCLES'` or `'WORKBENCH'` — `set_render_settings` resolves the identifier by probing the live Blender. |
 | **Grease Pencil** | `GPENCIL` was replaced by `GREASEPENCIL` in 4.3. Both are accepted by `create_material`. |
+| **Video output (5.0+)** | Blender 5.0 split image settings into `media_type` (`IMAGE` / `VIDEO` / `MULTI_LAYER_IMAGE`) plus a media-specific `file_format` enum — `FFMPEG` only exists while `media_type='VIDEO'`, and `PNG`/`JPEG` only while it is `IMAGE`. Shadevane switches `media_type` internally, so `set_render_settings(output_format=...)` and `render_turntable` behave the same on 3.6 → 5.x. |
 | **Legacy add-on label** | Blender 4.2+ calls non-extension add-ons "legacy add-ons". Harmless — Shadevane installs and runs normally. |
 | **Headless / background** | EEVEE needs a GPU/OpenGL context and fails headless. Use `engine='CYCLES'` (CPU). `get_viewport_screenshot` is GUI-only; fall back to `render_image`. |
 | **UI-context operators** | `bpy.ops.mesh.*`, `bpy.ops.uv.*`, `bpy.ops.object.editmode_toggle` depend on viewport context and can crash Blender 4.0 on heavy meshes. Prefer `bmesh` / data-API code in `run_python`, one object at a time. |
