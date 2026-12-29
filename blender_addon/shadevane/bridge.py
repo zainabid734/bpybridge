@@ -35,6 +35,9 @@ DEFAULT_TIMEOUT = 120.0
 MAX_TIMEOUT = 3600.0
 MAX_BODY_BYTES = 64 * 1024 * 1024
 PUMP_INTERVAL = 0.05
+# Delay between replying to restore_checkpoint and reopening the .blend, so the
+# HTTP response is flushed before the main database is replaced.
+OPEN_DELAY = 0.15
 DISCOVERY_FILENAME = "shadevane.json"
 
 
@@ -65,6 +68,8 @@ class _State:
         self.last_error = None
         self.checkpoints = collections.deque(maxlen=50)  # latest-first dicts
         self.request_history = collections.deque(maxlen=200)
+        self.pending_open = None  # .blend reopen queued for a later pump tick
+        self.last_restore = None  # outcome of the most recent restore_checkpoint
 
 
 _state = _State()
@@ -89,6 +94,9 @@ def pump():
     try:
         if not _state.running:
             return None
+        # A queued restore runs at the start of the tick *after* the RPC reply
+        # was delivered, never inside the handler that scheduled it.
+        _maybe_perform_pending_open()
         from . import ops
 
         while True:
@@ -131,6 +139,7 @@ def _ensure_pump():
 
     if not bpy.app.timers.is_registered(pump):
         bpy.app.timers.register(pump, first_interval=PUMP_INTERVAL, persistent=True)
+    _ensure_load_handler()
 
 
 def _unregister_pump():
@@ -141,6 +150,99 @@ def _unregister_pump():
             bpy.app.timers.unregister(pump)
     except Exception:  # noqa: BLE001
         pass
+    _remove_load_handler()
+
+
+# ---------------------------------------------------------------------------
+# Deferred .blend reopen (restore_checkpoint)
+# ---------------------------------------------------------------------------
+
+def _on_load_post(*_args):
+    """Re-arm the pump and discovery file after any .blend load.
+
+    Must be a *persistent* handler: plain handlers are discarded while the new
+    file loads, before they ever run.  This keeps the bridge alive after both
+    restore_checkpoint and a manual File > Open.
+    """
+    try:
+        if not _state.running:
+            return
+        _ensure_pump()
+        _write_discovery()
+    except Exception:  # noqa: BLE001 - handlers must never raise into Blender
+        _state.last_error = traceback.format_exc()
+
+
+def _ensure_load_handler():
+    try:
+        import bpy
+
+        fn = getattr(_on_load_post, "_shadevane_persistent", None)
+        if fn is None:
+            fn = bpy.app.handlers.persistent(_on_load_post)
+            _on_load_post._shadevane_persistent = fn
+        if fn not in bpy.app.handlers.load_post:
+            bpy.app.handlers.load_post.append(fn)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _remove_load_handler():
+    try:
+        import bpy
+
+        fn = getattr(_on_load_post, "_shadevane_persistent", None) or _on_load_post
+        while fn in bpy.app.handlers.load_post:
+            bpy.app.handlers.load_post.remove(fn)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def schedule_open_mainfile(filepath, **meta):
+    """Queue a .blend reopen for a later pump tick.
+
+    ``wm.open_mainfile`` cannot run inside the RPC handler: it replaces the main
+    database and resets the timer that is currently executing, so the request
+    would never get its reply.  Returns False when a restore is already pending.
+    """
+    with _state.lock:
+        if _state.pending_open is not None:
+            return False
+        info = {"filepath": filepath, "not_before": time.monotonic() + OPEN_DELAY}
+        info.update(meta)
+        _state.pending_open = info
+        return True
+
+
+def _maybe_perform_pending_open():
+    info = _state.pending_open
+    if info is None or time.monotonic() < info["not_before"]:
+        return
+    _state.pending_open = None
+    import bpy
+
+    started = time.time()
+    ok, error = False, None
+    try:
+        bpy.ops.wm.open_mainfile(filepath=info["filepath"])
+        ok = True
+    except Exception as exc:  # noqa: BLE001 - report the failure via last_restore
+        error = str(exc)
+        _state.last_error = f"restore_checkpoint: {error[:300]}"
+    _state.last_restore = {
+        "filepath": info["filepath"],
+        "ok": ok,
+        "error": error,
+        "timestamp": time.time(),
+        "duration_seconds": round(time.time() - started, 3),
+        "previous_file": info.get("previous_file"),
+        "safety_copy": info.get("safety_copy"),
+    }
+    # load_post normally re-arms both; repeat here in case the open failed
+    # before the handler ran (unreadable or non-Blender file).
+    _ensure_pump()
+    if _state.running:
+        _write_discovery()
 
 
 # ---------------------------------------------------------------------------
@@ -379,6 +481,8 @@ def start_server(port=None, require_token=True, token=None):
         _state.last_error = None
         _state.requests_served = 0
         _state.last_method = None
+        _state.pending_open = None
+        _state.last_restore = None
         _state.thread = threading.Thread(
             target=server.serve_forever,
             kwargs={"poll_interval": 0.2},
@@ -396,6 +500,7 @@ def stop_server():
     with _state.lock:
         was_running = _state.running or _state.server is not None
         _state.running = False
+        _state.pending_open = None
         server = _state.server
         _state.server = None
         while True:

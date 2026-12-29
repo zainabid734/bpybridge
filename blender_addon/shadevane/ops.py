@@ -483,7 +483,7 @@ def op_assign_material(object, material):
 
 @handler("ping")
 def op_ping():
-    return {
+    out = {
         "pong": True,
         "bridge_version": bridge.VERSION,
         "blender_version": bpy.app.version_string,
@@ -491,6 +491,10 @@ def op_ping():
         "file": bpy.data.filepath or None,
         "scene": _scene().name,
     }
+    restore = bridge._state.last_restore
+    if restore is not None:
+        out["last_restore"] = restore
+    return out
 
 
 @handler("get_scene_info")
@@ -832,34 +836,45 @@ def op_keyframe_object(
 
 
 @handler("delete_objects")
-def op_delete_objects(names, include_children=False):
-    """Delete objects by name."""
+def op_delete_objects(names, include_children=False, auto_checkpoint=False):
+    """Delete objects by name, optionally after saving an automatic checkpoint copy."""
     if isinstance(names, str):
         names = [names]
     if not names:
         raise OpError("Provide at least one object name in 'names'.")
-    deleted, not_found = [], []
+    not_found = []
+    targets = []
+    seen = set()
     for name in names:
         ob = bpy.data.objects.get(name)
         if ob is None:
             not_found.append(name)
             continue
-        targets = [ob]
+        group = [ob]
         if include_children:
             stack = list(ob.children)
             while stack:
                 child = stack.pop()
-                targets.append(child)
+                group.append(child)
                 stack.extend(child.children)
-        for target in targets:
-            if target.name not in bpy.data.objects:
-                continue
-            label = target.name
-            bpy.data.objects.remove(target, do_unlink=True)
-            deleted.append(label)
-    if not deleted and not_found:
+        for target in group:
+            if target.name in bpy.data.objects and target.name not in seen:
+                seen.add(target.name)
+                targets.append(target)
+    if not targets:
         raise OpError(f"No objects deleted. Not found: {', '.join(not_found)}. Use get_scene_info to list object names.")
-    return {"deleted": deleted, "not_found": not_found, "remaining_objects": len(_scene().objects)}
+    checkpoint = _maybe_auto_checkpoint("before_delete", auto_checkpoint, "delete_objects")
+    deleted = []
+    for target in targets:
+        if target.name not in bpy.data.objects:
+            continue
+        label = target.name
+        bpy.data.objects.remove(target, do_unlink=True)
+        deleted.append(label)
+    out = {"deleted": deleted, "not_found": not_found, "remaining_objects": len(_scene().objects)}
+    if checkpoint:
+        out["auto_checkpoint"] = checkpoint
+    return out
 
 
 @handler("add_modifier")
@@ -2138,28 +2153,75 @@ def op_render_turntable(
                 pass
 
 
-@handler("create_checkpoint")
-def op_create_checkpoint(name=None, filepath=None):
-    """Save a safe .blend snapshot copy without changing the open file."""
+# ---------------------------------------------------------------------------
+# Checkpoints: snapshot copies, auto-checkpoints, in-session rollback
+# ---------------------------------------------------------------------------
+
+# scatter_objects saves an automatic checkpoint from this many objects upwards.
+_LARGE_SCATTER_AUTO_CHECKPOINT = 20
+
+
+def _save_checkpoint_copy(label=None, filepath=None, auto=False, reason=None):
+    """Write a .blend snapshot copy of the open scene and record it in the session list."""
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    label = str(name).strip() if name else f"checkpoint_{stamp}"
-    path = _resolve_path(filepath, f"{label}.blend" if label else f"checkpoint_{stamp}.blend")
+    name = str(label).strip() if label else f"checkpoint_{stamp}"
+    path = _resolve_path(filepath, f"{name}.blend")
     if not path.lower().endswith(".blend"):
         path += ".blend"
     _call_op(bpy.ops.wm, "save_as_mainfile", filepath=path, copy=True)
     if not os.path.exists(path):
         raise OpError(f"Checkpoint did not write a file at '{path}'.")
     entry = {
-        "name": label,
+        "name": name,
         "filepath": path,
         "size_bytes": os.path.getsize(path),
         "created_at": time.time(),
         "current_file": bpy.data.filepath or None,
+        "auto": bool(auto),
     }
+    if reason:
+        entry["reason"] = reason
     bridge._state.checkpoints.appendleft(entry)
+    return entry
+
+
+def _auto_checkpoint_enabled(requested=False):
+    if requested:
+        return True
+    try:
+        prefs = get_prefs()
+        return bool(prefs is not None and prefs.auto_checkpoint)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _maybe_auto_checkpoint(prefix, requested, reason):
+    """Save a safety copy before a destructive edit when enabled.
+
+    Raises OpError when the copy cannot be written so the destructive edit is
+    refused instead of silently losing work.
+    """
+    if not _auto_checkpoint_enabled(requested):
+        return None
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    try:
+        entry = _save_checkpoint_copy(f"{prefix}_{stamp}", None, auto=True, reason=reason)
+    except Exception as exc:  # noqa: BLE001
+        raise OpError(f"Auto-checkpoint before {reason} failed, so nothing was changed: {exc}")
+    entry["note"] = (
+        "Automatic safety copy saved before a destructive edit; "
+        "roll back with restore_checkpoint(name=...)."
+    )
+    return entry
+
+
+@handler("create_checkpoint")
+def op_create_checkpoint(name=None, filepath=None):
+    """Save a safe .blend snapshot copy without changing the open file."""
+    entry = _save_checkpoint_copy(name, filepath)
     entry["note"] = (
         "Snapshot saved as a copy; the open scene is unchanged. "
-        "To roll back, open this .blend file in Blender."
+        "Roll back in-session with restore_checkpoint(name=...), or open this .blend file in Blender."
     )
     return entry
 
@@ -2175,6 +2237,73 @@ def op_list_checkpoints(limit=20):
         copy["size_bytes"] = os.path.getsize(item["filepath"]) if copy["exists"] else 0
         out.append(copy)
     return {"count": len(out), "checkpoints": out}
+
+
+@handler("restore_checkpoint")
+def op_restore_checkpoint(name=None, filepath=None, safety_copy=True):
+    """Reopen a checkpoint .blend in this session after the RPC reply is sent."""
+    if bridge._state.pending_open is not None:
+        raise OpError("Another checkpoint restore is already pending; call ping first.")
+    entry = None
+    if filepath:
+        raw_path = bpy.path.abspath(str(filepath).strip())
+        if not os.path.isabs(raw_path):
+            raw_path = os.path.join(_output_dir(), raw_path)
+        raw_path = os.path.normpath(raw_path)
+    else:
+        key = str(name).strip() if name else ""
+        available = [e["name"] for e in bridge._state.checkpoints]
+        if not key:
+            raise OpError(
+                "Provide 'name' (from list_checkpoints) or 'filepath'. "
+                + (f"Available checkpoints: {', '.join(available)}." if available
+                   else "No checkpoints in this session yet; call create_checkpoint first.")
+            )
+        for item in bridge._state.checkpoints:
+            base = os.path.splitext(os.path.basename(item.get("filepath", "")))[0]
+            if item.get("name") == key or base == key:
+                entry = item
+                break
+        if entry is None:
+            raise OpError(
+                f"No checkpoint named '{key}' in this session. "
+                + (f"Available checkpoints: {', '.join(available)}." if available
+                   else "Call create_checkpoint first.")
+            )
+        raw_path = entry["filepath"]
+    if not raw_path.lower().endswith(".blend"):
+        raise OpError(f"restore_checkpoint only opens .blend files, got '{raw_path}'.")
+    if not os.path.isfile(raw_path):
+        raise OpError(f"Checkpoint file not found on disk: '{raw_path}'.")
+    previous_file = bpy.data.filepath or None
+    safety = None
+    if safety_copy:
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        try:
+            safety = _save_checkpoint_copy(f"pre_restore_{stamp}", None, auto=True, reason="before_restore")
+        except Exception as exc:  # noqa: BLE001
+            raise OpError(f"Could not save a safety copy of the current scene, so restore was cancelled: {exc}")
+        safety["note"] = "Automatic safety copy saved before restore_checkpoint; restore it to undo the rollback."
+    if not bridge.schedule_open_mainfile(
+        raw_path,
+        previous_file=previous_file,
+        safety_copy=safety["filepath"] if safety else None,
+    ):
+        raise OpError("Another checkpoint restore is already pending; call ping first.")
+    return {
+        "scheduled": True,
+        "filepath": raw_path,
+        "checkpoint": entry["name"] if entry is not None else os.path.splitext(os.path.basename(raw_path))[0],
+        "previous_file": previous_file,
+        "safety_copy": (
+            {"name": safety["name"], "filepath": safety["filepath"], "size_bytes": safety["size_bytes"]}
+            if safety else None
+        ),
+        "note": (
+            "The checkpoint opens on the next bridge tick, after this reply is delivered. "
+            "Call ping or get_scene_info to confirm the restored scene (ping.last_restore.ok)."
+        ),
+    }
 
 
 @handler("get_request_history")
@@ -2335,7 +2464,7 @@ def op_validate_scene(max_objects=300, ground_tolerance=0.05, intersection_toler
 def op_scatter_objects(
     source, count=10, seed=42, area=None, surface=None, min_distance=0.0, z_offset=0.0,
     rotation_jitter=15.0, scale_min=0.85, scale_max=1.15, name_prefix=None,
-    collection=None, material=None, instance=True,
+    collection=None, material=None, instance=True, auto_checkpoint=False,
 ):
     """Seeded procedural scatter with surface snapping, spacing and linked instances."""
     count = max(1, min(int(count), 300))
@@ -2362,12 +2491,15 @@ def op_scatter_objects(
     # Template: either an existing object or a primitive kind to create once.
     src = str(source).strip()
     template = bpy.data.objects.get(src)
+    if template is None and src.lower() not in _PRIMITIVE_OPS:
+        raise OpError(f"Source '{source}' is neither an existing object nor a primitive type "
+                      f"({', '.join(sorted(_PRIMITIVE_OPS))}).")
+    checkpoint = None
+    if count >= _LARGE_SCATTER_AUTO_CHECKPOINT:
+        checkpoint = _maybe_auto_checkpoint("before_scatter", auto_checkpoint, "scatter_objects")
     created_template = False
     if template is None:
         kind = src.lower()
-        if kind not in _PRIMITIVE_OPS:
-            raise OpError(f"Source '{source}' is neither an existing object nor a primitive type "
-                          f"({', '.join(sorted(_PRIMITIVE_OPS))}).")
         _ensure_object_mode()
         before = {o.name for o in bpy.data.objects}
         getattr(bpy.ops.mesh, _PRIMITIVE_OPS[kind][0])()
@@ -2448,7 +2580,7 @@ def op_scatter_objects(
     if created_template:
         bpy.data.objects.remove(template, do_unlink=True)
     _update_view()
-    return {
+    out = {
         "count": len(placed),
         "requested": count,
         "seed": seed,
@@ -2460,6 +2592,9 @@ def op_scatter_objects(
         "positions": [[round(v, 4) for v in p] for p in positions[:50]],
         "note": "Linked instances share mesh data; edit the source mesh to change all copies." if instance else None,
     }
+    if checkpoint:
+        out["auto_checkpoint"] = checkpoint
+    return out
 
 
 _ATMOSPHERE_PRESETS = {

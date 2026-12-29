@@ -15,7 +15,7 @@ Use the `shadevane` MCP tools when they are available (names: `get_scene_info`, 
 `create_primitive`, `modify_object`, `delete_objects`, `create_material`, `assign_material`,
 `add_modifier`, `create_camera`, `add_light`, `set_render_settings`, `render_image`,
 `render_multiview`, `compare_renders`, `render_turntable`, `keyframe_object`, `get_viewport_screenshot`, `export_scene`, `import_scene`, `save_blend`,
-`select_objects`, `create_checkpoint`, `list_checkpoints`, `get_request_history`,
+`select_objects`, `create_checkpoint`, `list_checkpoints`, `restore_checkpoint`, `get_request_history`,
 `validate_scene`, `scatter_objects`, `build_material`, `set_atmosphere`, `ping`).
 
 If no `shadevane` tools are exposed, use the bundled CLI (this skill's folder is the one containing
@@ -23,7 +23,7 @@ this `SKILL.md`):
 
 ```bash
 python scripts/shadevane_cli.py check            # connection + scene summary
-python scripts/shadevane_cli.py tools            # list the 29 tools
+python scripts/shadevane_cli.py tools            # list the 30 tools
 python scripts/shadevane_cli.py schema <tool>    # full parameter schema
 python scripts/shadevane_cli.py scene --detail summary
 python scripts/shadevane_cli.py call <tool> '{"json": "args"}'
@@ -45,7 +45,10 @@ under 3D Viewport → `N` → **Shadevane** → "Bridge running"). Do not try to
    - Never delete or overwrite their objects unless they asked.
    - Give everything you create a clear, unique name (`Mug_Body`, `Key_Light`, …).
    - Call `create_checkpoint(name="before_<task>")` before large or destructive edits. It saves a
-     `.blend` **copy** without changing the open file; the user can roll back by opening it.
+     `.blend` **copy** without changing the open file. If the edit goes wrong,
+     `restore_checkpoint(name="before_<task>")` reopens it in the same session (a `pre_restore_*`
+     safety copy is saved first; confirm with `ping.last_restore.ok`). `delete_objects` and
+     `scatter_objects` (20+ objects) also accept `auto_checkpoint: true`.
    - Don't save over their file unless they say so.
 3. For a **large or multi-step request** (e.g. a full environment), write a short plan — bounds,
    coordinate convention, layers, collections — and get approval before editing. See
@@ -63,6 +66,8 @@ inspect → plan / approval → checkpoint → build with high-level tools
 
 - **Checkpoint first**: `create_checkpoint` before big batches or deletions; use
   `get_request_history` before retrying a batch so you don't duplicate a partial run.
+  If a step ruins the scene, `restore_checkpoint(name=...)` rolls back in-session — it replies
+  before the file reopens, so poll `ping` until `last_restore.ok` is true before continuing.
 - **Preview cheaply and from several angles**: `render_multiview` with
   `views: ["three_quarter", "front", "top"]`, `resolution_x: 640, resolution_y: 400,
   samples: 16, include_image: true` (or `render_image` for a single hero angle,
@@ -159,7 +164,7 @@ exported/saved files are (full paths), and anything you noticed but didn't touch
 
 Read these when you need exact parameters or recipes (they sit next to this `SKILL.md`):
 
-- `references/tool-cookbook.md` — copy-paste JSON arguments for all 29 tools
+- `references/tool-cookbook.md` — copy-paste JSON arguments for all 30 tools
 - `references/advanced-tools.md` — validate_scene, scatter_objects, build_material, set_atmosphere recipes
 - `references/visual-inspection.md` — multi-angle feedback loop, defect checklist, multiview recipes
 - `references/environment-composition.md` — spatial planning, layers, scale anchors, room/street/vegetation recipes
@@ -167,4 +172,7 @@ Read these when you need exact parameters or recipes (they sit next to this `SKI
 - `references/live-scene-safety.md` — checklist for editing a user's open scene safely
 - `references/blender-compatibility.md` — Blender 3.6 → 5.x, headless limits, discovery/env vars
 
-Additional copy-paste task prompts and a drop-in `AGENTS.md` rules template live in `templates/` at the repository root.
+The same guides are also exposed over MCP as resources (`shadevane://references/<name>`) and the task
+templates as MCP prompts (`product-shot`, `environment-scene`, `turntable-animation`, …) when your
+client supports resources/prompts. Copy-paste task prompts also live in `prompts/` next to this file
+(or `templates/prompts/` in the repository), plus a drop-in `AGENTS.md` rules template in `templates/`.

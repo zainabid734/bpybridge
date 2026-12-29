@@ -32,20 +32,38 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **`keyframe_object`** — inserts or deletes a keyframe on an object's `location`, `rotation_euler`
   (degrees; a single number rotates about Z) or `scale` (a single number is uniform) at any frame,
   with `BEZIER` / `LINEAR` / `CONSTANT` interpolation; handles both legacy and layered (4.4+) actions.
-- End-to-end suite expanded from 48 to **56** checks (keyframe insert/interpolate/delete, turntable
+- **`restore_checkpoint`** — safe in-session rollback: reopens a checkpoint saved with
+  `create_checkpoint` (by `name`, or any `.blend` `filepath`) in the running Blender session. A
+  pre-restore safety copy of the current scene is saved first (`safety_copy=false` to skip) so a
+  wrong rollback can itself be restored. The RPC replies *before* the file opens; the reopen runs
+  on a later bridge tick (`schedule_open_mainfile` → `pump`), a persistent `load_post` handler
+  re-arms the pump and rewrites the discovery file, and `ping` reports `last_restore`
+  (`ok`, `error`, `filepath`, `previous_file`, `safety_copy`, duration). Session state —
+  checkpoints and request history — survives the reopen.
+- **Auto-checkpoint before destructive edits** — new `auto_checkpoint` parameter on
+  `delete_objects` and on `scatter_objects` when `count >= 20`, plus an add-on preference of the
+  same name (default **off**) that enables it for every call. The result carries an
+  `auto_checkpoint` entry (`auto: true`, `reason`); if the copy cannot be written the destructive
+  edit is refused instead of silently losing work.
+- End-to-end suite expanded from 48 to **60** checks (keyframe insert/interpolate/delete, turntable
   MP4 output with the exact requested filename, scene-state restoration, parameter validation,
   contact-sheet layout with a single image block and `cell_size`, `compare_renders` output and
-  validation, MCP resources and prompts including error codes and prompt arguments).
+  validation, MCP resources and prompts including error codes and prompt arguments, auto-checkpoint
+  via parameter and preference, and a full checkpoint → mutate → restore → undo-the-rollback cycle
+  that proves the bridge, checkpoints and request history survive the reopen).
 - CI sanity step now also asserts 7 references + 7 prompts inside the skill zip, plugin zip and
   `.mcpb` extension.
 - `render_turntable` is treated as read-only in `get_request_history` (like `render_multiview`).
 
 ### Changed
 
-- Docs, skill, prompt templates and the landing page updated for **29 tools**; the turntable prompt
+- Docs, skill, prompt templates and the landing page updated for **30 tools**; the turntable prompt
   template now uses `render_turntable` / `keyframe_object` instead of raw `run_python` keyframes.
-- README roadmap: `render_turntable` + `keyframe_object` shipped; README roadmap rewritten into a
-  prioritised plan (v0.6 showcase tools, reliability, trust & distribution, later / not planned).
+- `references/live-scene-safety.md` and the tool cookbook now document `restore_checkpoint`,
+  auto-checkpoint and the pre-restore safety copy.
+- README roadmap: the v0.6 "showcase" milestone shipped (turntable, contact sheets, comparisons,
+  resources & prompts, in-session restore); the remaining plan is re-labelled v0.7 "depth &
+  reliability" and v0.8 "trust & distribution".
 
 ### Fixed
 

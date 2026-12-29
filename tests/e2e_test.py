@@ -216,7 +216,7 @@ def main(argv=None):
             "set_render_settings", "render_image", "get_viewport_screenshot", "export_scene",
             "import_scene", "save_blend", "select_objects", "ping",
             "render_multiview", "render_turntable", "keyframe_object", "compare_renders", "create_checkpoint",
-            "list_checkpoints", "get_request_history",
+            "list_checkpoints", "restore_checkpoint", "get_request_history",
             "validate_scene", "scatter_objects", "build_material", "set_atmosphere",
         }
         assert expected <= names, f"missing: {expected - names}"
@@ -896,6 +896,130 @@ def main(argv=None):
         return "suggests closest name"
 
     check("unknown object name gives a did-you-mean hint", t_bad_object)
+
+    # ---- checkpoints: auto-checkpoint & in-session restore ----------------
+    def t_delete_auto_checkpoint():
+        jdata(tool("create_primitive", {"type": "cube", "name": "AutoCpProbe", "location": [9, 0, 1]}))
+        plain = jdata(tool("delete_objects", {"names": ["AutoCpProbe"]}))
+        assert "auto_checkpoint" not in plain, plain
+        jdata(tool("create_primitive", {"type": "cube", "name": "AutoCpProbe", "location": [9, 0, 1]}))
+        data = jdata(tool("delete_objects", {"names": ["AutoCpProbe"], "auto_checkpoint": True}))
+        assert data["deleted"] == ["AutoCpProbe"], data
+        cp = data["auto_checkpoint"]
+        assert cp["auto"] is True and cp["reason"] == "delete_objects", cp
+        assert cp["name"].startswith("before_delete_"), cp
+        assert Path(cp["filepath"]).exists() and cp["size_bytes"] > 1000, cp
+        listed = jdata(tool("list_checkpoints", {"limit": 5}))
+        assert listed["checkpoints"][0]["name"] == cp["name"], listed["checkpoints"][0]
+        # The add-on preference turns it on for calls that do not pass the parameter.
+        jdata(tool("run_python", {"code": "bpy.context.preferences.addons['shadevane'].preferences.auto_checkpoint = True"}))
+        jdata(tool("create_primitive", {"type": "cube", "name": "PrefCpProbe", "location": [9, 0, 1]}))
+        pref_data = jdata(tool("delete_objects", {"names": ["PrefCpProbe"]}))
+        jdata(tool("run_python", {"code": "bpy.context.preferences.addons['shadevane'].preferences.auto_checkpoint = False"}))
+        assert pref_data.get("auto_checkpoint", {}).get("auto") is True, pref_data
+        assert pref_data["auto_checkpoint"]["reason"] == "delete_objects", pref_data
+        return f"off by default; param and pref both save a copy ({cp['name']}, {cp['size_bytes']} bytes)"
+
+    check("delete_objects auto_checkpoint saves a copy first", t_delete_auto_checkpoint)
+
+    def t_scatter_auto_checkpoint():
+        small = jdata(tool("scatter_objects", {
+            "source": "cube", "count": 5, "seed": 3, "area": [10, 12, 0, 2],
+            "name_prefix": "SmallScatter_", "auto_checkpoint": True,
+        }))
+        assert "auto_checkpoint" not in small, small
+        jdata(tool("delete_objects", {"names": small["objects"]}))
+        big = jdata(tool("scatter_objects", {
+            "source": "cube", "count": 20, "seed": 3, "area": [10, 14, 0, 4],
+            "name_prefix": "BigScatter_", "auto_checkpoint": True,
+        }))
+        assert big["count"] == 20, big["count"]
+        cp = big.get("auto_checkpoint")
+        assert cp and cp["auto"] is True and cp["reason"] == "scatter_objects", cp
+        assert cp["name"].startswith("before_scatter_") and Path(cp["filepath"]).exists(), cp
+        jdata(tool("delete_objects", {"names": big["objects"]}))
+        return f"small scatter skipped; 20-object scatter saved {cp['name']}"
+
+    check("scatter_objects auto-checkpoints only large scatters", t_scatter_auto_checkpoint)
+
+    def t_restore_bad_target():
+        out = tool("restore_checkpoint", {"name": "no_such_checkpoint"})
+        assert out["is_error"] and "No checkpoint named" in out["text"], out["text"][:300]
+        out = tool("restore_checkpoint", {})
+        assert out["is_error"] and "Provide 'name'" in out["text"], out["text"][:300]
+        out = tool("restore_checkpoint", {"filepath": str(work / "missing.blend")})
+        assert out["is_error"] and "not found" in out["text"].lower(), out["text"][:300]
+        return "unknown name, empty target and missing file all rejected"
+
+    check("restore_checkpoint validates its target", t_restore_bad_target)
+
+    def t_restore_checkpoint():
+        before = {o["name"] for o in jdata(tool("get_scene_info"))["objects"]}
+        cp_file = work / "before_restore.blend"
+        cp = jdata(tool("create_checkpoint", {"name": "before_restore", "filepath": str(cp_file)}))
+        assert Path(cp["filepath"]).resolve() == cp_file.resolve(), cp
+        jdata(tool("create_primitive", {"type": "sphere", "name": "RestoreProbe", "location": [0, 0, 3]}))
+        jdata(tool("delete_objects", {"names": ["RedBall"]}))
+        mutated = {o["name"] for o in jdata(tool("get_scene_info"))["objects"]}
+        assert "RestoreProbe" in mutated and "RedBall" not in mutated, mutated
+        history_before = jdata(tool("get_request_history", {"limit": 100}))["total_served"]
+        res = jdata(tool("restore_checkpoint", {"name": "before_restore"}))
+        assert res["scheduled"] is True, res
+        assert Path(res["filepath"]).resolve() == cp_file.resolve(), res
+        assert res["checkpoint"] == "before_restore", res
+        assert Path(res["previous_file"]).resolve() == (work / "e2e_scene.blend").resolve(), res
+        safety = res["safety_copy"]
+        assert safety and Path(safety["filepath"]).exists() and safety["size_bytes"] > 1000, res
+        # The reply arrives before the reopen; poll ping until the restore has run.
+        last = None
+        status = {}
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            status = jdata(tool("ping"))
+            last = status.get("last_restore")
+            if last and last.get("ok") and Path(last["filepath"]).resolve() == cp_file.resolve():
+                break
+            time.sleep(0.1)
+        assert last and last["ok"] is True, last
+        restore_seconds = last["duration_seconds"]
+        assert Path(status["file"]).resolve() == cp_file.resolve(), status
+        assert last["previous_file"] and Path(last["previous_file"]).resolve() == (work / "e2e_scene.blend").resolve(), last
+        assert Path(last["safety_copy"]).resolve() == Path(safety["filepath"]).resolve(), last
+        restored = {o["name"] for o in jdata(tool("get_scene_info"))["objects"]}
+        assert restored == before, (sorted(before - restored), sorted(restored - before))
+        # Session state (checkpoints, request history) and the HTTP bridge survived the reopen.
+        listed = jdata(tool("list_checkpoints", {"limit": 10}))
+        names = [c["name"] for c in listed["checkpoints"]]
+        assert "before_restore" in names and safety["name"] in names, names
+        assert all(c["exists"] for c in listed["checkpoints"]), listed["checkpoints"]
+        hist = jdata(tool("get_request_history", {"limit": 100}))
+        assert hist["total_served"] > history_before and hist["count"] >= 10, hist
+        assert any(item["method"] == "restore_checkpoint" and item["ok"] for item in hist["history"]), hist["history"][:5]
+        assert _http("GET", base + "/health")[0] == 200
+        # Mutating tools still work on the restored scene.
+        probe = jdata(tool("create_primitive", {"type": "cube", "name": "AfterRestoreProbe", "location": [2, 2, 1]}))
+        assert probe["name"] == "AfterRestoreProbe", probe
+        jdata(tool("delete_objects", {"names": ["AfterRestoreProbe"]}))
+        # The pre-restore safety copy can itself be restored by filepath, undoing the rollback.
+        undo = jdata(tool("restore_checkpoint", {"filepath": safety["filepath"], "safety_copy": False}))
+        assert undo["scheduled"] is True and undo["safety_copy"] is None, undo
+        assert Path(undo["filepath"]).resolve() == Path(safety["filepath"]).resolve(), undo
+        last = None
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            status = jdata(tool("ping"))
+            last = status.get("last_restore")
+            if last and last.get("ok") and Path(last["filepath"]).resolve() == Path(safety["filepath"]).resolve():
+                break
+            time.sleep(0.1)
+        assert last and last["ok"] and last["safety_copy"] is None, last
+        assert Path(status["file"]).resolve() == Path(safety["filepath"]).resolve(), status
+        undone = {o["name"] for o in jdata(tool("get_scene_info"))["objects"]}
+        assert undone == mutated, (sorted(mutated - undone), sorted(undone - mutated))
+        return (f"restored {len(restored)} objects from before_restore in {restore_seconds}s; "
+                f"safety copy {safety['name']} undid the rollback; bridge, checkpoints and history intact")
+
+    check("restore_checkpoint rolls back the scene and keeps the bridge alive", t_restore_checkpoint)
 
     # ---- HTTP layer / auth ------------------------------------------------
     def t_health():

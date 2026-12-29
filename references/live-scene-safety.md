@@ -13,8 +13,17 @@ scene as shared property. Follow this checklist on every task.
   - **User's own work** (many objects, named file, custom collections): read-only until you
     understand it; never delete or overwrite their objects without explicit permission.
 - [ ] For large or risky edits, call `create_checkpoint(name="before_<task>")` first. It writes a
-      `.blend` **copy** without changing the open scene, so the user can roll back by opening it.
-      Never call `save_blend` over the user's file unless they asked.
+      `.blend` **copy** without changing the open scene. Never call `save_blend` over the user's
+      file unless they asked.
+- [ ] Roll back with `restore_checkpoint(name="before_<task>")` instead of asking the user to open
+      the `.blend` by hand. It saves a `pre_restore_<timestamp>` safety copy of the current scene
+      first (`safety_copy=false` skips that), replies immediately, and reopens the checkpoint on
+      the next bridge tick. Confirm with `ping` (`last_restore.ok`, `file`) and `get_scene_info`
+      before continuing — a restore replaces everything added or deleted since the checkpoint.
+- [ ] For destructive tools you can ask for a safety copy per call: `delete_objects` and
+      `scatter_objects` (from 20 objects upwards) accept `auto_checkpoint=true`. The add-on
+      preference *Auto-checkpoint before destructive edits* (default **off**) turns this on for
+      every call. If the copy cannot be written, the edit is refused — fix the path/disk first.
 - [ ] For complex tasks (complete environments, large batches), write a short plan and get user
       approval before editing; see [`environment-composition.md`](environment-composition.md).
 
@@ -31,6 +40,9 @@ scene as shared property. Follow this checklist on every task.
       operators, which can crash Blender 4.0 on heavy meshes. One object at a time.
 - [ ] Before retrying a large batch, call `get_request_history` so you don't duplicate a run
       that partially succeeded.
+- [ ] If a change went wrong, `restore_checkpoint` returns `scheduled: true` before the file opens;
+      wait for `ping.last_restore.ok == true` (and `file` pointing at the checkpoint) before
+      building again. The `pre_restore_*` copy from `list_checkpoints` undoes the rollback itself.
 - [ ] Add a `timeout` (seconds) for slow renders, big exports or heavy `run_python` calls
       (default is 120 s; `render_image` and `render_multiview` default to 600 s in the MCP layer).
 
@@ -53,4 +65,6 @@ scene as shared property. Follow this checklist on every task.
 - Never point the bridge at a non-localhost address or set up tunnels/proxies.
 - Never claim a render looks good without seeing it (`include_image=true` or
   `get_viewport_screenshot`).
+- Never restore a checkpoint over the user's unsaved work without telling them first — the
+  `pre_restore_*` safety copy exists, but the rollback should still be what they want.
 - Never launch Blender yourself — ask the user to open it and enable the add-on.

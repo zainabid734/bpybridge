@@ -295,12 +295,17 @@ TOOLS = [
     },
     {
         "name": "delete_objects",
-        "description": "Delete objects by name (optionally with their children).",
+        "description": (
+            "Delete objects by name (optionally with their children). With auto_checkpoint=true "
+            "(or the add-on preference enabled) a .blend safety copy is saved first; if the copy "
+            "cannot be written, nothing is deleted."
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "names": {"type": "array", "items": {"type": "string"}, "description": "Object names to delete."},
                 "include_children": {"type": "boolean", "description": "Also delete all descendants of each object."},
+                "auto_checkpoint": {"type": "boolean", "description": "Save a checkpoint copy before deleting (default false; also on when the add-on preference is enabled)."},
             },
             "required": ["names"],
         },
@@ -625,7 +630,7 @@ TOOLS = [
         "name": "create_checkpoint",
         "description": (
             "Save a .blend snapshot copy of the current scene without changing the open file. "
-            "Use before large or destructive edits so the user can roll back by opening the snapshot."
+            "Use before large or destructive edits; roll back later with restore_checkpoint(name=...)."
         ),
         "inputSchema": {
             "type": "object",
@@ -643,6 +648,25 @@ TOOLS = [
             "type": "object",
             "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Maximum checkpoints to return (default 20)."}},
         },
+    },
+    {
+        "name": "restore_checkpoint",
+        "description": (
+            "Roll the open Blender session back to a checkpoint saved with create_checkpoint (by name) "
+            "or any .blend path (filepath). A safety copy of the current scene is saved first unless "
+            "safety_copy=false, so a wrong rollback can itself be undone. The reply is sent before the "
+            "file opens; the reopen runs on the next bridge tick, so call ping (file, last_restore.ok) "
+            "or get_scene_info afterwards to confirm the restored scene."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "Checkpoint name from list_checkpoints (or its .blend basename)."},
+                "filepath": {"type": "string", "description": "Path to a .blend to open instead of a session checkpoint; relative paths resolve in the bridge output folder."},
+                "safety_copy": {"type": "boolean", "description": "Save a pre-restore copy of the current scene first (default true); pass false to skip."},
+            },
+        },
+        "timeout": 300,
     },
     {
         "name": "get_request_history",
@@ -694,6 +718,7 @@ TOOLS = [
                 "collection": {"type": "string", "description": "Move placed objects into this collection (created if missing)."},
                 "material": {"description": "Material name, hex colour or RGB list applied to the scatter template."},
                 "instance": {"type": "boolean", "description": "Share one mesh among all copies (default true); false gives each its own mesh."},
+                "auto_checkpoint": {"type": "boolean", "description": "For large scatters (count >= 20), save a checkpoint copy first (default false; also on when the add-on preference is enabled)."},
             },
         },
         "timeout": 300,
@@ -773,6 +798,9 @@ INSTRUCTIONS = (
     "For complex builds: create_checkpoint before big edits, validate_scene to catch floating/clipping "
     "geometry, render_multiview(include_image=true) to inspect several angles (layout='sheet' gives one "
     "contact-sheet image), compare_renders(before, after) to judge a fix, then fix what you see. "
+    "If a build goes wrong, restore_checkpoint(name=...) reopens the snapshot in the same session "
+    "(a safety copy of the current scene is saved first); delete_objects and large scatter_objects "
+    "accept auto_checkpoint=true for the same protection. "
     "Units are metres, rotations are in degrees, colours are hex strings like '#ff8800' or linear RGB lists. "
     "Relative file paths are written to the bridge's output folder; absolute paths are used as-is. "
     "Errors come back as tool results with isError=true - read them and adjust. "

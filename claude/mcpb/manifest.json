@@ -118,6 +118,10 @@
       "description": "List checkpoints created via create_checkpoint in this bridge session, with existence and size."
     },
     {
+      "name": "restore_checkpoint",
+      "description": "Roll the open Blender session back to a checkpoint saved with create_checkpoint (by name) or any .blend path (filepath)."
+    },
+    {
       "name": "get_request_history",
       "description": "Return recent mutating requests (method, timestamp, ok/error) for auditing and checkpoint planning."
     },

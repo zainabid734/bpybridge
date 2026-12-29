@@ -1,6 +1,6 @@
 # Shadevane
 
-> Shadevane is an open-source MCP server that connects a live Blender session to Claude, Codex, Cursor, Antigravity and any MCP-capable AI agent. It lets the agent inspect and edit the Blender window you already have open — modelling, procedural materials, seeded scattering, modifiers, lighting and atmosphere presets, cameras, single- and multi-angle rendering with inline image previews, contact sheets and before/after comparisons, MP4 turntable renders, keyframes, viewport screenshots, scene validation, `.blend` checkpoints and request history, file export/import, and `run_python` — without uploading anything anywhere.
+> Shadevane is an open-source MCP server that connects a live Blender session to Claude, Codex, Cursor, Antigravity and any MCP-capable AI agent. It lets the agent inspect and edit the Blender window you already have open — modelling, procedural materials, seeded scattering, modifiers, lighting and atmosphere presets, cameras, single- and multi-angle rendering with inline image previews, contact sheets and before/after comparisons, MP4 turntable renders, keyframes, viewport screenshots, scene validation, `.blend` checkpoints with in-session rollback and request history, file export/import, and `run_python` — without uploading anything anywhere.
 
 Website: https://zainabid734.github.io/shadevane/
 Repository: https://github.com/zainabid734/shadevane
@@ -41,13 +41,13 @@ MCP config (absolute path to the server file):
 
 On Windows use `"py"` with `["-3", ".../shadevane_mcp_server.py"]`.
 
-## Tools (29)
+## Tools (30)
 
 `get_scene_info`, `run_python`, `create_primitive`, `modify_object`, `delete_objects`,
 `create_material`, `build_material`, `assign_material`, `add_modifier`, `create_camera`,
 `add_light`, `set_render_settings`, `set_atmosphere`, `render_image`, `render_multiview`,
 `compare_renders`, `render_turntable`, `keyframe_object`, `get_viewport_screenshot`,
-`create_checkpoint`, `list_checkpoints`, `get_request_history`, `validate_scene`,
+`create_checkpoint`, `list_checkpoints`, `restore_checkpoint`, `get_request_history`, `validate_scene`,
 `scatter_objects`, `export_scene`, `import_scene`, `save_blend`, `select_objects`, `ping`.
 
 ## MCP resources & prompts
@@ -68,7 +68,7 @@ Localhost-only (`127.0.0.1`, port 9876 by default), random per-session token in
 
 - [README / FAQ](README.md) — install, tools, troubleshooting, gallery of Codex renders, and the FAQ "Is there a tool that connects Blender with Codex or Cursor?"
 - [Gallery](gallery/) — real renders created by Codex driving Blender through Shadevane
-- [Tool cookbook](references/tool-cookbook.md) — exact JSON arguments for all 29 tools
+- [Tool cookbook](references/tool-cookbook.md) — exact JSON arguments for all 30 tools
 - [Advanced quality tools](references/advanced-tools.md) — validate_scene, scatter_objects, build_material, set_atmosphere
 - [Visual inspection loop](references/visual-inspection.md) — multi-angle feedback, defect checklist
 - [Environment composition](references/environment-composition.md) — spatial planning, layering, scale anchors

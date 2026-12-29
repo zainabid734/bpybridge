@@ -1,6 +1,6 @@
 # Tool cookbook
 
-Exact call shapes for all 29 `shadevane` MCP tools. Use these when you want a reliable starting
+Exact call shapes for all 30 `shadevane` MCP tools. Use these when you want a reliable starting
 point instead of guessing parameter names. In Claude/Codex the tools are called directly; with the
 CLI fallback the same JSON goes into `python scripts/shadevane_cli.py call <tool> '<json>'`.
 
@@ -57,6 +57,8 @@ Conventions: metres, **Z up**, rotations in **degrees (Euler XYZ)**, colours as 
 ```json
 // delete_objects — destructive; use only on objects you created or with user permission
 {"names": ["Cube", "Light"], "include_children": false}
+// optional: "auto_checkpoint": true saves a .blend copy first (result.auto_checkpoint)
+{"names": ["Temp_*"], "include_children": true, "auto_checkpoint": true}
 ```
 
 Misspelled names return a `"Did you mean: …"` hint — use it instead of guessing again.
@@ -221,6 +223,16 @@ but prefer the high-level tools when they cover the job.
 ```json
 // list_checkpoints — snapshots created in this bridge session (max 50 kept in memory)
 {"limit": 20}
+// each entry: name, filepath, size_bytes, exists, auto, optional reason
+```
+
+```json
+// restore_checkpoint — reopen a checkpoint in this session (by name, or any .blend path)
+{"name": "before_destructive_edit"}
+// optional: "safety_copy": false skips the automatic pre_restore_<stamp> copy of the current scene
+{"filepath": "C:/output/checkpoints/before_scatter.blend", "safety_copy": false}
+// reply: {"scheduled": true, "filepath": ..., "previous_file": ..., "safety_copy": {...}}
+// the file opens on the next bridge tick, AFTER the reply: poll ping until last_restore.ok is true
 ```
 
 ```json
@@ -228,10 +240,15 @@ but prefer the high-level tools when they cover the job.
 {"limit": 25}
 ```
 
-Checkpoints are safe `.blend` copies made with `save_as_mainfile(copy=True)`. They do **not**
-change the file open in Blender and do **not** perform an in-session rollback: to restore one,
-open the `.blend` file in Blender. Use `get_request_history` before retrying a large batch so you
-don't duplicate work that partially succeeded.
+Checkpoints are safe `.blend` copies made with `save_as_mainfile(copy=True)`; creating one does
+not change the file open in Blender. `restore_checkpoint` performs the rollback in-session: it
+saves a `pre_restore_<timestamp>` safety copy of the current scene (unless `safety_copy=false`),
+replies immediately, then reopens the checkpoint on the next bridge tick. Confirm the result with
+`ping` (`file`, `last_restore.ok`) and `get_scene_info`. Restoring the `pre_restore_*` copy undoes
+the rollback. `delete_objects` and `scatter_objects` (from 20 objects) accept `auto_checkpoint=true`
+— the add-on preference *Auto-checkpoint before destructive edits* (default off) turns that on for
+every call. Use `get_request_history` before retrying a large batch so you don't duplicate work
+that partially succeeded.
 
 ## 10. Advanced quality tools
 
@@ -244,7 +261,7 @@ don't duplicate work that partially succeeded.
 // scatter_objects — seeded placement with surface snapping and shared mesh instances
 {"source": "PebbleMesh", "count": 40, "seed": 42, "surface": "Road",
  "area": [-5, 5, -12, 12], "min_distance": 0.35, "z_offset": 0.05,
- "collection": "Env_Props"}
+ "collection": "Env_Props", "auto_checkpoint": true}
 // 'source' can also be a primitive: cube | sphere | ico_sphere | cylinder | cone | plane | torus | monkey
 ```
 

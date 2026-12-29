@@ -32,6 +32,15 @@ class SHADEVANE_Preferences(bpy.types.AddonPreferences):
         description="Allow connected agents to run arbitrary Python inside Blender (powerful, but anything goes)",
         default=True,
     )
+    auto_checkpoint: BoolProperty(
+        name="Auto-checkpoint before destructive edits",
+        description=(
+            "Save a .blend snapshot copy automatically before delete_objects and large scatter_objects "
+            "(20+ objects), so the edit can be rolled back with restore_checkpoint. "
+            "Individual calls can also opt in with auto_checkpoint=true"
+        ),
+        default=False,
+    )
     output_dir: StringProperty(
         name="Output folder",
         description=(
@@ -48,6 +57,7 @@ class SHADEVANE_Preferences(bpy.types.AddonPreferences):
         col.prop(self, "auto_start")
         col.prop(self, "require_token")
         col.prop(self, "allow_python")
+        col.prop(self, "auto_checkpoint")
         col.prop(self, "output_dir")
         layout.label(text="Port / token changes apply after restarting the bridge.", icon="INFO")
 
