@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- README roadmap rewritten into a prioritised plan (v0.6 showcase tools, reliability, trust &
+  distribution, later / not planned).
+
 ### Fixed
 
 - `scripts/build_claude_bundles.py` now copies `references/` into the skill tree as well as the

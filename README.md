@@ -370,10 +370,34 @@ CI runs the e2e suite on Ubuntu with Blender 4.0.2, 4.2.3, 4.5.0, and 5.0.1.
 
 ## Roadmap
 
-- In-session checkpoint restore (safe rollback without reopening `.blend` in the UI)
-- Agent task planning / approval helpers built into the MCP layer
-- Animation helpers (keyframes, interpolation, timeline playback)
-- Geometry Nodes / material node graph builders
-- Game-dev helpers (LOD, collision meshes, UV packing, Unity/Unreal presets)
-- Named routing for multiple Blender instances
-- Optional remote mode (TLS + auth) for headless render farms
+The bridge itself is done. What comes next deepens the **look → judge → fix** loop, removes friction for agents, and makes the project easier to trust and discover. Nothing here is a promise of a date — items ship when they're tested on every supported Blender version.
+
+### Next — v0.6 "showcase"
+
+- **`render_turntable` + `keyframe_object`** — render N orbiting frames and encode an MP4 with Blender's built-in FFmpeg output (no external dependencies); keyframe location/rotation/scale with interpolation.
+- **Contact-sheet `render_multiview`** — a `layout: "sheet"` option that composites the views into one grid image alongside the individual files, so inspection costs one image block instead of seven. Follow-up: `compare_renders(before, after)`.
+- **MCP resources & prompts** — serve the 7 `references/*.md` docs and the 7 prompt templates over the protocol (`resources/list`, `prompts/list`) so any MCP client gets the workflow knowledge without installing the skill.
+- **`restore_checkpoint`** — safe in-session rollback without reopening `.blend` in the UI, plus optional auto-checkpoint before destructive tools (`delete_objects`, large scatters).
+
+### Then — depth & reliability
+
+- **Request IDs + idempotency** — `request_id` on mutating calls, recorded in `get_request_history`, plus `get_request_status` so a timed-out render is never ambiguous.
+- **Headless bridge launcher** — `scripts/headless_bridge.py` to run Blender in `--background` as a CI or render-farm worker.
+- **Geometry Nodes / material graph presets** — targeted builders (scatter on faces, array along curve, instancing) instead of free-form node editing.
+- **Game-dev helpers** — `optimize_mesh` (triangle budget / LODs), collision meshes, UV packing.
+
+### Trust & distribution
+
+- **Tests that don't need Blender** — pure-Python unit tests for the MCP protocol, `install_mcp.py` config edits, bundle contents, and a schema ↔ handler contract check; add a Windows headless CI leg.
+- **Discovery** — official MCP registry (`server.json`), awesome-MCP lists, a "why Shadevane" comparison section, and a before/after GIF of the loop.
+- **Security polish** — `Host` header validation and `Origin` checks to close the DNS-rebinding gap.
+
+### Later
+
+- Named routing for multiple Blender instances (`list_instances`, `SHADEVANE_INSTANCE`)
+- A `core` toolset profile for agents with tight context budgets
+
+### Not planned
+
+- More primitive types, a custom Shadevane UI panel, or "AI features" inside the add-on — every extra tool costs context in every conversation.
+- Remote mode (TLS + auth): it turns a safe local tool into an attack surface; headless workers cover that need better.
