@@ -231,10 +231,13 @@ def build_mcpb(mod, pack=True):
     for cache in out_dir.rglob("__pycache__"):
         shutil.rmtree(cache, ignore_errors=True)
     _copy(SERVER_SRC, out_dir / "server" / "shadevane_mcp_server.py")
+    # Content served over MCP: reference guides as resources, task templates as prompts.
+    _copy_tree(ROOT / "references", out_dir / "references")
+    _copy_tree(ROOT / "templates" / "prompts", out_dir / "prompts")
     make_icon(out_dir / "icon.png")
     manifest = mcpb_manifest(mod)
     (out_dir / "manifest.json").write_bytes((json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
-    print(f"[mcpb] wrote {out_dir.relative_to(ROOT)} (manifest, icon.png, server/)")
+    print(f"[mcpb] wrote {out_dir.relative_to(ROOT)} (manifest, icon.png, server/, references/, prompts/)")
     if not pack:
         return None
     bundle = DIST / "shadevane.mcpb"
@@ -262,6 +265,7 @@ def sync_plugin_and_skill(mod):
         _copy(CLAUDE / "skill" / "shadevane" / "scripts" / "shadevane_cli.py", base / "scripts" / "shadevane_cli.py")
         _copy(CLAUDE / "skill" / "shadevane" / "SKILL.md", base / "SKILL.md")
         _copy_tree(ROOT / "references", base / "references")
+        _copy_tree(ROOT / "templates" / "prompts", base / "prompts")
     _copy(SERVER_SRC, CLAUDE / "plugin" / "shadevane" / "server" / "shadevane_mcp_server.py")
     make_icon(CLAUDE / "plugin" / "shadevane" / ".claude-plugin" / "icon.png", size=512)
 

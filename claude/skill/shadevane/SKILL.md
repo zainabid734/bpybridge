@@ -167,4 +167,7 @@ Read these when you need exact parameters or recipes (they sit next to this `SKI
 - `references/live-scene-safety.md` — checklist for editing a user's open scene safely
 - `references/blender-compatibility.md` — Blender 3.6 → 5.x, headless limits, discovery/env vars
 
-Additional copy-paste task prompts and a drop-in `AGENTS.md` rules template live in `templates/` at the repository root.
+The same guides are also exposed over MCP as resources (`shadevane://references/<name>`) and the task
+templates as MCP prompts (`product-shot`, `environment-scene`, `turntable-animation`, …) when your
+client supports resources/prompts. Copy-paste task prompts also live in `prompts/` next to this file
+(or `templates/prompts/` in the repository), plus a drop-in `AGENTS.md` rules template in `templates/`.

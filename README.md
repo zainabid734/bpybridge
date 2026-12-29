@@ -116,7 +116,7 @@ server that lets Claude, Codex, Cursor and other MCP agents drive a live Blender
 
 ### Does it work with Blender 4.x or 5.x?
 
-Yes — Blender 3.6+ is supported, and CI runs the full 54-check end-to-end suite on **4.0.2, 4.2.3, 4.5.0 and 5.0.1**.
+Yes — Blender 3.6+ is supported, and CI runs the full 56-check end-to-end suite on **4.0.2, 4.2.3, 4.5.0 and 5.0.1**.
 
 ### Does it upload my scene or need internet?
 
@@ -281,8 +281,17 @@ risky edits:
 | [`references/live-scene-safety.md`](references/live-scene-safety.md) | Checklist for editing a user's open Blender scene |
 | [`references/blender-compatibility.md`](references/blender-compatibility.md) | Blender 3.6 → 5.x, headless limits, discovery & env vars |
 
-The `references/` folder is bundled into both the Claude skill zip and the Claude Code plugin, so
-agents can read the cookbook, visual-inspection loop and recipes directly when the skill is active.
+The `references/` folder is bundled into the Claude skill zip, the Claude Code plugin and the
+`.mcpb` desktop extension, so agents can read the cookbook, visual-inspection loop and recipes
+directly when the skill is active.
+
+**Served over MCP too:** any MCP client gets this content without installing the skill. The server
+exposes the 7 reference guides as resources (`shadevane://references/<name>`, e.g.
+`shadevane://references/tool-cookbook`) and the 7 task templates as MCP prompts (`product-shot`,
+`environment-scene`, `turntable-animation`, …; each takes an optional `details` argument) whenever
+the client supports resources/prompts. Content is discovered next to the server file
+(`references/`, `prompts/` or `templates/prompts/`, or `SHADEVANE_CONTENT_DIR`); if the files are
+missing, the server simply advertises `tools` only.
 
 ## Bridge protocol
 
@@ -345,13 +354,13 @@ shadevane/
 ```
 
 ```bash
-python tests/e2e_test.py                  # 54 checks against real Blender (headless, isolated profile)
+python tests/e2e_test.py                  # 56 checks against real Blender (headless, isolated profile)
 python examples/demo_scene.py             # build the demo scene in your open Blender session
 python scripts/build_addon.py             # rebuild dist/shadevane-0.5.0.zip
 python scripts/build_claude_bundles.py    # rebuild the Claude .mcpb / skill zip / plugin zip
 ```
 
-The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 29 tools, Cycles render (single and multi-angle image blocks, a labelled contact sheet with one image block), a before/after comparison image, an MP4 turntable with state restoration, keyframe insert/interpolate/delete, glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints & request history, scene validation, seeded scatter, procedural materials, atmosphere presets, `run_python` error paths, token rejection, and malformed requests.
+The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 29 tools, MCP resources and prompts (7 each), Cycles render (single and multi-angle image blocks, a labelled contact sheet with one image block), a before/after comparison image, an MP4 turntable with state restoration, keyframe insert/interpolate/delete, glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints & request history, scene validation, seeded scatter, procedural materials, atmosphere presets, `run_python` error paths, token rejection, and malformed requests.
 
 **Adding a tool** takes three edits: a `@handler("name")` function in `ops.py`, a schema entry in `TOOLS` in `shadevane_mcp_server.py`, and a test step in `tests/e2e_test.py`.
 

@@ -193,12 +193,15 @@ def main(argv=None):
         return mcp.call_tool(name, arguments or {}, timeout=timeout)
 
     # ---- protocol ---------------------------------------------------------
+    init_state = {}
+
     def t_initialize():
         resp = mcp.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "e2e", "version": "1.0"}})
         res = resp["result"]
         assert res["protocolVersion"] == "2025-06-18", res
         assert res["serverInfo"]["name"] == "shadevane", res
         assert "tools" in res["capabilities"], res
+        init_state["capabilities"] = res["capabilities"]
         mcp.notify("notifications/initialized")
         return res["serverInfo"]["version"]
 
@@ -229,6 +232,46 @@ def main(argv=None):
         return "-32601"
 
     check("unknown JSON-RPC method is rejected", t_unknown_method)
+
+    def t_resources():
+        caps = init_state.get("capabilities", {})
+        assert "tools" in caps and "resources" in caps and "prompts" in caps, caps
+        res = mcp.request("resources/list")["result"]["resources"]
+        uris = [r["uri"] for r in res]
+        assert len(res) == 7, f"expected 7 resources, got {len(res)}: {uris}"
+        assert all(u.startswith("shadevane://references/") for u in uris), uris
+        assert all(r["mimeType"] == "text/markdown" and r.get("title") and r.get("description") for r in res), res[:2]
+        data = mcp.request("resources/read", {"uri": "shadevane://references/tool-cookbook"})["result"]
+        text = data["contents"][0]["text"]
+        assert data["contents"][0]["mimeType"] == "text/markdown", data["contents"][0]
+        assert text.startswith("# Tool cookbook") and "render_multiview" in text, text[:120]
+        tpl = mcp.request("resources/templates/list")["result"]["resourceTemplates"]
+        assert any(t["uriTemplate"] == "shadevane://references/{name}" for t in tpl), tpl
+        err = mcp.request("resources/read", {"uri": "shadevane://references/does-not-exist"})
+        assert err["error"]["code"] == -32002, err
+        return f"7 resources; tool-cookbook read ({len(text)} chars); template; -32002 on unknown"
+
+    check("MCP resources expose the 7 reference guides", t_resources)
+
+    def t_prompts():
+        prompts = mcp.request("prompts/list")["result"]["prompts"]
+        names = {p["name"] for p in prompts}
+        assert len(prompts) == 7, f"expected 7 prompts, got {len(prompts)}: {sorted(names)}"
+        assert {"product-shot", "turntable-animation", "environment-scene"} <= names, sorted(names)
+        assert all(p.get("title") and p.get("description") and isinstance(p.get("arguments"), list) for p in prompts), prompts[:2]
+        got = mcp.request("prompts/get", {"name": "product-shot"})["result"]
+        msg = got["messages"][0]
+        assert msg["role"] == "user" and msg["content"]["type"] == "text", got
+        text = msg["content"]["text"]
+        assert text.startswith("Use the shadevane tools to build a studio product scene"), text[:90]
+        assert "```" not in text and "**Use when:**" not in text, "prompt body should be the fenced prompt text only"
+        with_details = mcp.request("prompts/get", {"name": "product-shot", "arguments": {"details": "make the sphere blue"}})["result"]
+        assert with_details["messages"][0]["content"]["text"].endswith("Additional context from the user:\nmake the sphere blue"), with_details
+        err = mcp.request("prompts/get", {"name": "no-such-prompt"})
+        assert err["error"]["code"] == -32602, err
+        return f"7 prompts; product-shot body {len(text)} chars; details appended; -32602 on unknown"
+
+    check("MCP prompts expose the 7 task templates", t_prompts)
 
     def t_ping():
         data = jdata(tool("ping"))

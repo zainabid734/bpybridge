@@ -15,6 +15,11 @@ Environment overrides (optional):
     SHADEVANE_URL     e.g. http://127.0.0.1:9876
     SHADEVANE_TOKEN   bridge token (when not using discovery)
     SHADEVANE_DEBUG=1          verbose logging to stderr
+    SHADEVANE_CONTENT_DIR      folder with references/ and prompts/ (auto-detected otherwise)
+
+Besides tools, the server exposes the markdown reference guides as MCP resources
+(shadevane://references/<name>) and the task templates as MCP prompts when they are
+found next to the server or in the repository (tools stay the only required capability).
 
 CLI helpers:
     python shadevane_mcp_server.py --check      verify the connection to Blender
@@ -771,8 +776,230 @@ INSTRUCTIONS = (
     "Units are metres, rotations are in degrees, colours are hex strings like '#ff8800' or linear RGB lists. "
     "Relative file paths are written to the bridge's output folder; absolute paths are used as-is. "
     "Errors come back as tool results with isError=true - read them and adjust. "
-    "Changes apply immediately to the open scene; use save_blend to persist when asked."
+    "Changes apply immediately to the open scene; use save_blend to persist when asked. "
+    "Reference guides are also available as MCP resources (shadevane://references/<name>) and "
+    "task templates as MCP prompts when your client supports them."
 )
+
+
+# ---------------------------------------------------------------------------
+# Content: references as MCP resources, task templates as MCP prompts
+# ---------------------------------------------------------------------------
+
+RESOURCE_URI_PREFIX = "shadevane://references/"
+CONTENT_ENV = "SHADEVANE_CONTENT_DIR"
+PROMPT_ARGUMENTS = [
+    {
+        "name": "details",
+        "description": "Optional extra context appended to the prompt (subject, style, file paths, constraints).",
+        "required": False,
+    },
+]
+
+
+def _content_roots():
+    """Folders that may contain references/ and prompts/ near this server file.
+
+    Works for a repo checkout (mcp_server/ -> repo root with references/ + templates/prompts/),
+    a bundled skill or plugin skill (scripts/ -> skill root with references/ + prompts/), the
+    Claude Code plugin's server copy (server/ -> plugin root's skills/shadevane/) and the .mcpb
+    desktop extension (server/ -> bundle root with references/ + prompts/).
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    parent = os.path.dirname(here)
+    roots = []
+    env = os.environ.get(CONTENT_ENV, "").strip()
+    if env:
+        roots.append(env)
+    roots.append(here)
+    roots.append(parent)
+    roots.append(os.path.join(parent, "skills", "shadevane"))
+    roots.append(os.path.dirname(parent))
+    out, seen = [], set()
+    for root in roots:
+        if not root:
+            continue
+        norm = os.path.normpath(root)
+        if norm not in seen:
+            seen.add(norm)
+            out.append(norm)
+    return out
+
+
+def _read_text(path):
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def _first_heading(text, fallback):
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            return stripped.lstrip("#").strip() or fallback
+    return fallback
+
+
+def _first_summary(text):
+    """First descriptive line after the heading, with markdown emphasis stripped."""
+    started = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not started:
+            if stripped.startswith("#"):
+                started = True
+            continue
+        if not stripped or stripped.startswith(("#", "```", "|", "---", ">")):
+            continue
+        summary = stripped.replace("**", "").replace("`", "")
+        if len(summary) > 180:
+            summary = summary[:177].rstrip() + "..."
+        return summary
+    return ""
+
+
+def _discover_references():
+    """Ordered mapping {name: path} of reference markdown files found near the server."""
+    found = {}
+    for root in _content_roots():
+        folder = os.path.join(root, "references")
+        if not os.path.isdir(folder):
+            continue
+        try:
+            entries = sorted(os.listdir(folder))
+        except OSError:
+            continue
+        for entry in entries:
+            if not entry.lower().endswith(".md"):
+                continue
+            found.setdefault(entry[:-3], os.path.join(folder, entry))
+    return found
+
+
+def _discover_prompts():
+    """Ordered mapping {name: path} of prompt template markdown files found near the server."""
+    found = {}
+    for root in _content_roots():
+        for sub in (("prompts",), ("templates", "prompts")):
+            folder = os.path.join(root, *sub)
+            if not os.path.isdir(folder):
+                continue
+            try:
+                entries = [e for e in sorted(os.listdir(folder)) if e.lower().endswith(".md")]
+            except OSError:
+                continue
+            for entry in entries:
+                found.setdefault(entry[:-3], os.path.join(folder, entry))
+            if entries:
+                break
+    return found
+
+
+def _resources_list():
+    resources = []
+    for name, path in _discover_references().items():
+        text = _read_text(path)
+        if text is None:
+            continue
+        resources.append({
+            "uri": RESOURCE_URI_PREFIX + name,
+            "name": name,
+            "title": _first_heading(text, name),
+            "description": _first_summary(text),
+            "mimeType": "text/markdown",
+            "size": len(text.encode("utf-8")),
+        })
+    return resources
+
+
+def _resources_read(uri):
+    if not isinstance(uri, str) or not uri.startswith(RESOURCE_URI_PREFIX):
+        return None
+    name = uri[len(RESOURCE_URI_PREFIX):].strip().strip("/")
+    if name.lower().endswith(".md"):
+        name = name[:-3]
+    path = _discover_references().get(name)
+    if not path:
+        return None
+    text = _read_text(path)
+    if text is None:
+        return None
+    return {
+        "contents": [{
+            "uri": RESOURCE_URI_PREFIX + name,
+            "mimeType": "text/markdown",
+            "text": text,
+        }]
+    }
+
+
+def _extract_prompt_body(text):
+    """Return the ```text fenced block of a template if present, otherwise the whole document."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if line.strip().lower() in ("```text", "```txt", "```"):
+            block = []
+            for body_line in lines[index + 1:]:
+                if body_line.strip() == "```":
+                    break
+                block.append(body_line)
+            body = "\n".join(block).strip()
+            if body:
+                return body
+    return text.strip()
+
+
+def _prompt_parts(text, fallback_name):
+    """Split a prompt template into (title, use_when, prompt_body)."""
+    title = _first_heading(text, fallback_name)
+    use_when = ""
+    for line in text.splitlines():
+        stripped = line.strip()
+        low = stripped.lower()
+        if low.startswith(("**use when:**", "use when:")):
+            use_when = stripped.split(":", 1)[1].strip().strip("*").strip()
+            break
+    if not use_when:
+        use_when = _first_summary(text)
+    return title, use_when, _extract_prompt_body(text)
+
+
+def _prompts_list():
+    prompts = []
+    for name, path in _discover_prompts().items():
+        text = _read_text(path)
+        if text is None:
+            continue
+        title, use_when, _body = _prompt_parts(text, name)
+        prompts.append({
+            "name": name,
+            "title": title,
+            "description": use_when,
+            "arguments": PROMPT_ARGUMENTS,
+        })
+    return prompts
+
+
+def _prompts_get(name, arguments=None):
+    if not isinstance(name, str) or not name.strip():
+        return None
+    path = _discover_prompts().get(name.strip())
+    if not path:
+        return None
+    text = _read_text(path)
+    if text is None:
+        return None
+    title, use_when, body = _prompt_parts(text, name)
+    if isinstance(arguments, dict):
+        details = arguments.get("details")
+        if isinstance(details, str) and details.strip():
+            body = body.rstrip() + "\n\nAdditional context from the user:\n" + details.strip()
+    return {
+        "description": use_when or title,
+        "messages": [{"role": "user", "content": {"type": "text", "text": body}}],
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -840,9 +1067,15 @@ def _error(msg_id, code, message):
 def _initialize(params):
     requested = params.get("protocolVersion") if isinstance(params, dict) else None
     version = requested if requested in SUPPORTED_PROTOCOL_VERSIONS else SUPPORTED_PROTOCOL_VERSIONS[0]
+    capabilities = {"tools": {"listChanged": False}}
+    # resources/prompts are optional extras: advertise them only when content is present.
+    if _discover_references():
+        capabilities["resources"] = {"subscribe": False, "listChanged": False}
+    if _discover_prompts():
+        capabilities["prompts"] = {"listChanged": False}
     return {
         "protocolVersion": version,
-        "capabilities": {"tools": {"listChanged": False}},
+        "capabilities": capabilities,
         "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
         "instructions": INSTRUCTIONS,
     }
@@ -868,11 +1101,34 @@ def dispatch(msg):
         elif method == "tools/call":
             result = handle_tool_call(params if isinstance(params, dict) else {})
         elif method == "resources/list":
-            result = {"resources": []}
+            result = {"resources": _resources_list()}
+        elif method == "resources/read":
+            uri = params.get("uri") if isinstance(params, dict) else None
+            result = _resources_read(uri)
+            if result is None:
+                if is_notification:
+                    return None
+                return _error(msg_id, -32002, f"Resource not found: {uri}")
         elif method == "resources/templates/list":
-            result = {"resourceTemplates": []}
+            templates = []
+            if _discover_references():
+                templates.append({
+                    "uriTemplate": "shadevane://references/{name}",
+                    "name": "shadevane-references",
+                    "description": "Shadevane reference guides (tool cookbook, visual inspection, environment composition, ...).",
+                    "mimeType": "text/markdown",
+                })
+            result = {"resourceTemplates": templates}
         elif method == "prompts/list":
-            result = {"prompts": []}
+            result = {"prompts": _prompts_list()}
+        elif method == "prompts/get":
+            pname = params.get("name") if isinstance(params, dict) else None
+            pargs = params.get("arguments") if isinstance(params, dict) else None
+            result = _prompts_get(pname, pargs)
+            if result is None:
+                if is_notification:
+                    return None
+                return _error(msg_id, -32602, f"Unknown prompt: {pname}")
         elif method == "logging/setLevel":
             result = {}
         elif method == "completion/complete":

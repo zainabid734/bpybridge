@@ -8,6 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **MCP resources & prompts** — the server now serves the 7 `references/*.md` guides as resources
+  (`shadevane://references/<name>`, with `resources/list`, `resources/read`,
+  `resources/templates/list`) and the 7 `templates/prompts/*.md` task templates as MCP prompts
+  (`prompts/list`, `prompts/get`, optional `details` argument). Capabilities advertise
+  `resources`/`prompts` only when content is found; `tools` stays the only required capability and
+  a standalone server without the files degrades to tools-only. Content is located next to the
+  server (`references/`, `prompts/` or `templates/prompts/`, or `SHADEVANE_CONTENT_DIR`) and is
+  bundled into the skill zip, plugin and `.mcpb` extension.
 - **`render_multiview(layout="sheet")`** — composites the rendered views into one labelled
   contact-sheet PNG (`columns`, optional `cell_size` cell width) alongside the individual files, so
   `include_image=true` returns a single image block instead of one per view. The default
@@ -24,10 +32,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **`keyframe_object`** — inserts or deletes a keyframe on an object's `location`, `rotation_euler`
   (degrees; a single number rotates about Z) or `scale` (a single number is uniform) at any frame,
   with `BEZIER` / `LINEAR` / `CONSTANT` interpolation; handles both legacy and layered (4.4+) actions.
-- End-to-end suite expanded from 48 to **54** checks (keyframe insert/interpolate/delete, turntable
+- End-to-end suite expanded from 48 to **56** checks (keyframe insert/interpolate/delete, turntable
   MP4 output with the exact requested filename, scene-state restoration, parameter validation,
   contact-sheet layout with a single image block and `cell_size`, `compare_renders` output and
-  validation).
+  validation, MCP resources and prompts including error codes and prompt arguments).
+- CI sanity step now also asserts 7 references + 7 prompts inside the skill zip, plugin zip and
+  `.mcpb` extension.
 - `render_turntable` is treated as read-only in `get_request_history` (like `render_multiview`).
 
 ### Changed
