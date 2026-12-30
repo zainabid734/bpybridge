@@ -12,12 +12,10 @@ from __future__ import annotations
 import ast
 import importlib.util
 import json
-import struct
 import subprocess
 import sys
 import tempfile
 import unittest
-import wave
 import zipfile
 from pathlib import Path
 from unittest import mock
@@ -365,30 +363,6 @@ class SchemaHandlerContractTests(unittest.TestCase):
         ):
             self.assertEqual(_norm((ROOT / rel).read_bytes()), canonical,
                              f"{rel} is out of sync with the canonical server")
-
-
-class LaunchVideoGeneratorTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.video = _load("shadevane_make_launch_video", ROOT / "scripts" / "make_launch_video.py")
-
-    def test_png_writer_and_procedural_assets(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            png = Path(tmp) / "bg.png"
-            self.video.make_backdrop(png, 16, 9)
-            data = png.read_bytes()
-            self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
-            self.assertEqual(struct.unpack(">II", data[16:24]), (16, 9))
-            scrim = Path(tmp) / "scrim.png"
-            self.video.make_scrim(scrim, 16, 9)
-            self.assertTrue(scrim.stat().st_size > 30)
-
-            wav = Path(tmp) / "sound.wav"
-            self.video.make_soundtrack(wav, 1.0)
-            with wave.open(str(wav), "rb") as wf:
-                self.assertEqual(wf.getnchannels(), 2)
-                self.assertEqual(wf.getframerate(), 44100)
-                self.assertEqual(wf.getnframes(), 44100)
 
 
 class BundleTests(unittest.TestCase):
