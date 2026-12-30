@@ -68,7 +68,7 @@ Localhost-only (`127.0.0.1`, port 9876 by default), random per-session token in
 
 - [README / FAQ](README.md) — install, tools, troubleshooting, gallery of Codex renders, and the FAQ "Is there a tool that connects Blender with Codex or Cursor?"
 - [Gallery](gallery/) — real renders created by Codex driving Blender through Shadevane
-- [Tool cookbook](references/tool-cookbook.md) — exact JSON arguments for all 37 tools
+- [Tool cookbook](references/tool-cookbook.md) — exact JSON arguments for all 38 tools
 - [Advanced quality tools](references/advanced-tools.md) — validate_scene, scatter_objects, build_material, set_atmosphere
 - [Visual inspection loop](references/visual-inspection.md) — multi-angle feedback, defect checklist
 - [Environment composition](references/environment-composition.md) — spatial planning, layering, scale anchors
@@ -77,6 +77,16 @@ Localhost-only (`127.0.0.1`, port 9876 by default), random per-session token in
 - [Blender compatibility](references/blender-compatibility.md) — 3.6 → 5.x and headless notes
 - [External asset libraries](references/asset-libraries.md) — CC0 reference sources (Poly Haven, ambientCG, Kenney) and Sketchfab links, license rules, approval-first workflow
 - [PBR materials](references/pbr-materials.md) — albedo, roughness maps, metallic, normal maps, AO, displacement, colour-space rules and real-world values
+- [Fidelity and realism contract](references/fidelity-and-realism.md) — photoreal fidelity router, anti-stylization guardrails, per-category checklists, close-up review gate
+- [Style presets](references/style-presets.md) — 8 style presets as a parameter
+- [Real-world references](references/real-world-references.md) — curated CC0/open image, anatomy and video sources, license rules
+- [Full Blender studio](references/full-blender-studio.md) — Geometry Nodes, shader/compositor, sculpt, rigging, physics, VSE, add-ons
+- [Geometry Nodes cookbook](references/geometry-nodes-cookbook.md) — reusable graphs and safe node-tree construction
+- [Add-ons and plugins](references/addons-and-plugins.md) — discovery, enabling bundled add-ons, headless caveats
+- [Multi-agent workflow](references/multi-agent-workflow.md) — 6 roles, single-writer phases, shared brief, independent reviewer
+- [Category skills](skills/) — 8 skills: characters, animals-creatures, environments-scenes, architecture, props-hard-surface, vehicles, nature-foliage, animation-cinematics
+- [Agent roles](agents/) — 6 prompts: orchestrator, reference-researcher, modeler, lookdev-artist, animation-delivery, review-qa
+- [Offline reference sheets](assets/reference-sheets/) — 4 original SVG anatomy and PBR charts
 - [Agent rules template](templates/AGENTS.md) — drop-in `AGENTS.md` / `CLAUDE.md` / `.cursorrules`
 - [Prompt templates](templates/prompts/) — 7 copy-paste task prompts (including full environments)
 - [Claude skill](claude/skill/shadevane/SKILL.md) — skill + bundled references + CLI fallback

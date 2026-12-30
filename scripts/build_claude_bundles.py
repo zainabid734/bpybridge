@@ -231,13 +231,16 @@ def build_mcpb(mod, pack=True):
     for cache in out_dir.rglob("__pycache__"):
         shutil.rmtree(cache, ignore_errors=True)
     _copy(SERVER_SRC, out_dir / "server" / "shadevane_mcp_server.py")
-    # Content served over MCP: reference guides as resources, task templates as prompts.
+    # Content served over MCP: references as resources, templates/skills/agents as prompts.
     _copy_tree(ROOT / "references", out_dir / "references")
     _copy_tree(ROOT / "templates" / "prompts", out_dir / "prompts")
+    _copy_tree(ROOT / "skills", out_dir / "skills")
+    _copy_tree(ROOT / "agents", out_dir / "agents")
+    _copy_tree(ROOT / "assets", out_dir / "assets")
     make_icon(out_dir / "icon.png")
     manifest = mcpb_manifest(mod)
     (out_dir / "manifest.json").write_bytes((json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
-    print(f"[mcpb] wrote {out_dir.relative_to(ROOT)} (manifest, icon.png, server/, references/, prompts/)")
+    print(f"[mcpb] wrote {out_dir.relative_to(ROOT)} (manifest, icon.png, server/, references/, prompts/, skills/, agents/, assets/)")
     if not pack:
         return None
     bundle = DIST / "shadevane.mcpb"
@@ -266,8 +269,16 @@ def sync_plugin_and_skill(mod):
         _copy(CLAUDE / "skill" / "shadevane" / "SKILL.md", base / "SKILL.md")
         _copy_tree(ROOT / "references", base / "references")
         _copy_tree(ROOT / "templates" / "prompts", base / "prompts")
-    _copy(SERVER_SRC, CLAUDE / "plugin" / "shadevane" / "server" / "shadevane_mcp_server.py")
-    make_icon(CLAUDE / "plugin" / "shadevane" / ".claude-plugin" / "icon.png", size=512)
+        _copy_tree(ROOT / "skills", base / "skills")
+        _copy_tree(ROOT / "agents", base / "agents")
+        _copy_tree(ROOT / "assets", base / "assets")
+    # The plugin's MCP server resolves content from the plugin root, not from skills/shadevane/.
+    plugin_root = CLAUDE / "plugin" / "shadevane"
+    _copy_tree(ROOT / "skills", plugin_root / "skills")
+    _copy_tree(ROOT / "agents", plugin_root / "agents")
+    _copy_tree(ROOT / "assets", plugin_root / "assets")
+    _copy(SERVER_SRC, plugin_root / "server" / "shadevane_mcp_server.py")
+    make_icon(plugin_root / ".claude-plugin" / "icon.png", size=512)
 
     # Keep versions in sync with the server.
     version = mod.SERVER_VERSION

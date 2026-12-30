@@ -6,7 +6,36 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-30
+
 ### Added
+
+- **Category skills (8)** — `skills/<category>/SKILL.md` for `characters`, `animals-creatures`,
+  `environments-scenes`, `architecture`, `props-hard-surface`, `vehicles`, `nature-foliage` and
+  `animation-cinematics`. Each has YAML frontmatter, a mandatory fidelity router, real-reference
+  requirements, a full-studio tool mandate, a category-specific photoreal checklist and a review gate.
+  Style is a parameter (`references/style-presets.md`), not one file per category × style.
+- **Fidelity & realism contract** — `references/fidelity-and-realism.md` locks `photoreal` on
+  "highly detailed / realistic / photoreal" requests, forbids stylized/toy shortcuts, sets per-category
+  anatomy and PBR checklists, mesh/texel budgets, lighting rules and a close-up realism inspection gate.
+- **Real-world references** — `references/real-world-references.md` (curated CC0/open image, anatomy
+  and video sources, license rules, camera-background alignment) plus 4 original offline SVG reference
+  sheets in `assets/reference-sheets/` (human proportions, head & hands, quadruped anatomy, PBR values).
+- **Full Blender studio freedom** — `references/full-blender-studio.md`,
+  `references/geometry-nodes-cookbook.md` and `references/addons-and-plugins.md` instruct agents to
+  use Geometry Nodes, custom shader/compositor graphs, sculpt/remesh, rigging, simulation, VSE and
+  installed add-ons via `run_python`, not just a few high-level primitives. Enabling add-ons or
+  downloading anything from the network still requires user approval.
+- **Multi-agent production workflow** — 6 role prompts in `agents/` (`orchestrator`,
+  `reference-researcher`, `modeler`, `lookdev-artist`, `animation-delivery`, `review-qa`), a shared
+  `.shadevane/brief.md` format and `references/multi-agent-workflow.md`. Single-writer phase order
+  protects the shared Blender session; `review-qa` is the only agent allowed to declare PASS/FAIL.
+- **`get_blender_capabilities`** — 38th tool reporting Blender version, headless mode, render engines,
+  Cycles compute devices, enabled add-ons, node groups, studio capabilities and Python modules.
+- **MCP prompt discovery** — `_discover_prompts()` now registers `skills/*/SKILL.md` as `skill_*` and
+  `agents/*.md` as `agent_*` alongside the 7 task templates (21 prompts total), with YAML frontmatter
+  stripped. Reference resources grow from 9 to 16. All new content is bundled into the Claude skill
+  zip, the Claude Code plugin and the `.mcpb` extension.
 
 - **Request IDs, idempotency and `get_request_status`** — every mutating tool accepts an optional
   `request_id` (1-128 chars); the bridge tracks up to 200 recent ids with status
@@ -25,8 +54,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **External asset reference guide** — `references/asset-libraries.md` (also served as
   `shadevane://references/asset-libraries`) documents CC0 lookup sources (Poly Haven, ambientCG,
   Kenney, Quaternius), Sketchfab link-only search with license caveats, API endpoints, and an
-  approval-first workflow. Shadevane still makes no network calls itself; reference count is now
-  9 guides.
+  approval-first workflow. Shadevane still makes no network calls itself; reference count grew to
+  9 guides (and 16 in 0.7.0).
 - **Game-dev helpers** — `optimize_mesh` (triangle budget / ratio + optional `_LOD1..N` copies),
   `create_collision_mesh` (`CONVEX_HULL` / `BOX` / `MESH_COPY` proxies flagged for export), and
   `pack_uvs` (connected-face UV atlas with `island_margin`). All use Blender's data API, so they
@@ -52,7 +81,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   displacement, packed ARM/ORM) with correct colour spaces, UV tiling, normal strength, displacement
   and optional assignment; `edit_material_nodes(recipe="pbr_surface")` builds a procedural PBR graph
   (macro albedo + cavity AO, roughness variation, micro bump, optional displacement) with no files.
-- End-to-end suite expanded from 60 to **80** checks (schema exposure, idempotent replay and
+- End-to-end suite expanded from 60 to **81** checks (schema exposure, idempotent replay and
   argument-mismatch rejection, observed `queued -> running -> done` transitions during an in-flight
   call, compact result summary, unknown/missing/invalid id errors, one e2e check per Geometry Nodes
   preset, one per material recipe, a headless launcher `--smoke` / `--check` smoke test, one
@@ -61,7 +90,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
-- Docs, skill, prompt templates and the landing page updated for **37 tools**.
+- Docs, skill, prompt templates and the landing page updated for **38 tools**, **16** MCP reference
+  resources and **21** MCP prompts.
+- `INSTRUCTIONS` now mandate capability discovery, full-studio tool freedom, fidelity matching,
+  real references, close-up inspection and the production review gate.
+- Unit tests cover skill/agent frontmatter, required sections, style presets, reference sheets and
+  bundle integrity; e2e suite grows from 80 to **81** checks.
 
 ### Fixed
 

@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620" width="900" height="620">
+  <title>Shadevane — Head and hand landmarks</title>
+  <desc>Original schematic guide: facial thirds, eye-line placement, cranium/jaw planes and finger phalanx breakdown.</desc>
+  <rect width="900" height="620" fill="#fbf8f3"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#1d2430">
+    <text x="36" y="44" font-size="24" font-weight="700">Head &amp; hand landmarks</text>
+    <text x="36" y="68" font-size="13" fill="#5b6472">Original Shadevane schematic · use real anatomical plates and photographs for photoreal detail</text>
+    <line x1="36" y1="82" x2="864" y2="82" stroke="#e8630a" stroke-width="2"/>
+
+    <!-- Front head -->
+    <text x="60" y="116" font-size="15" font-weight="700">FRONT — facial thirds</text>
+    <g fill="none" stroke="#1d2430" stroke-width="2">
+      <path d="M120 200 Q120 132 180 132 Q240 132 240 200 L234 252 Q222 288 180 296 Q138 288 126 252 Z"/>
+      <path d="M158 252 Q180 262 202 252"/>
+      <ellipse cx="155" cy="208" rx="13" ry="7"/>
+      <ellipse cx="205" cy="208" rx="13" ry="7"/>
+      <path d="M180 210 L176 236 Q180 240 185 236"/>
+      <path d="M160 262 Q180 268 200 262"/>
+    </g>
+    <g stroke="#e8630a" stroke-width="1.4" stroke-dasharray="5 4">
+      <line x1="100" y1="132" x2="266" y2="132"/>
+      <line x1="100" y1="176" x2="266" y2="176"/>
+      <line x1="100" y1="208" x2="266" y2="208"/>
+      <line x1="100" y1="252" x2="266" y2="252"/>
+      <line x1="100" y1="296" x2="266" y2="296"/>
+    </g>
+    <g font-size="11" fill="#c25100">
+      <text x="272" y="136">hairline / cranium top</text>
+      <text x="272" y="180">brow ridge</text>
+      <text x="272" y="212">EYE LINE = 50% of head</text>
+      <text x="272" y="256">nose base</text>
+      <text x="272" y="300">chin</text>
+    </g>
+    <text x="100" y="326" font-size="11" fill="#5b6472">eyes: ~1 eye-width apart · mouth ≈ 1/3 from nose base to chin</text>
+
+    <!-- Side head -->
+    <text x="480" y="116" font-size="15" font-weight="700">SIDE — planes &amp; ear</text>
+    <g fill="none" stroke="#1d2430" stroke-width="2">
+      <path d="M560 198 Q560 134 624 134 Q678 134 690 186 L700 214 L684 220 L676 246 L666 254 L664 276 Q644 294 612 292 Q580 286 566 254 Z"/>
+      <path d="M690 186 L672 208 L666 254"/>
+      <ellipse cx="600" cy="226" rx="11" ry="18"/>
+      <path d="M597 220 Q600 226 604 232"/>
+    </g>
+    <g stroke="#e8630a" stroke-width="1.4" stroke-dasharray="5 4">
+      <line x1="540" y1="214" x2="718" y2="214"/>
+      <line x1="540" y1="226" x2="718" y2="226"/>
+    </g>
+    <g font-size="11" fill="#c25100">
+      <text x="540" y="318">ear spans brow → nose base</text>
+      <text x="540" y="336">eye sits ~halfway into skull depth</text>
+    </g>
+
+    <!-- Hand -->
+    <text x="60" y="388" font-size="15" font-weight="700">HAND — 5 fingers, 3 phalanges</text>
+    <g fill="none" stroke="#1d2430" stroke-width="2" stroke-linejoin="round">
+      <path d="M110 540 L128 462 Q150 448 216 450 L228 456 L224 492 Q208 528 174 548 L128 556 Z"/>
+      <path d="M150 452 L142 392 L152 390 L162 451"/>
+      <path d="M170 450 L170 376 L182 376 L184 450"/>
+      <path d="M190 450 L198 384 L210 387 L203 451"/>
+      <path d="M208 454 L224 410 L235 414 L220 459"/>
+      <path d="M122 492 L92 462 L84 472 L118 516"/>
+    </g>
+    <g stroke="#2f6f5e" stroke-width="1.2" stroke-dasharray="3 3">
+      <line x1="144" y1="418" x2="162" y2="418"/>
+      <line x1="168" y1="402" x2="186" y2="402"/>
+      <line x1="192" y1="412" x2="212" y2="412"/>
+      <line x1="214" y1="434" x2="233" y2="434"/>
+    </g>
+    <g font-size="11" fill="#2f6f5e">
+      <text x="250" y="400">distal / middle / proximal phalanges</text>
+      <text x="250" y="420">knuckles, nails &amp; thumb opposition visible</text>
+      <text x="250" y="440">hand length ≈ face height (chin → hairline)</text>
+    </g>
+
+    <rect x="36" y="570" width="828" height="36" rx="6" fill="#fff4e8" stroke="#f0c9a4"/>
+    <text x="52" y="593" font-size="12" fill="#a64500">For photoreal: separate eyeball + cornea + iris + wet tear duct, lids with thickness, and layered hair — never painted-on eyes or a solid hair cap.</text>
+  </g>
+</svg>

@@ -2,7 +2,7 @@
 
 Drive a live Blender window from Claude Code through **Shadevane**. The plugin bundles:
 
-- an MCP server (`server/shadevane_mcp_server.py`, pure Python stdlib) exposing 37 tools for
+- an MCP server (`server/shadevane_mcp_server.py`, pure Python stdlib) exposing 38 tools for
   inspecting, modelling, materialing, lighting, rendering and exporting in Blender;
 - a **shadevane** skill (`skills/shadevane/SKILL.md`) with the working loop, conventions, recipes,
   bundled `references/` (tool cookbook, materials/lighting, safety, compatibility), and a fallback

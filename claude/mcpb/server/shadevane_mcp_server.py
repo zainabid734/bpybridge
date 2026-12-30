@@ -38,7 +38,7 @@ import urllib.error
 import urllib.request
 
 SERVER_NAME = "shadevane"
-SERVER_VERSION = "0.6.0"
+SERVER_VERSION = "0.7.0"
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 DEFAULT_PORT = 9876
 DISCOVERY_FILENAME = "shadevane.json"
@@ -973,6 +973,17 @@ TOOLS = [
         },
     },
     {
+        "name": "get_blender_capabilities",
+        "description": (
+            "Inspect the Blender studio before choosing an approach: Blender version, headless mode, "
+            "available render engines, Cycles compute devices, enabled add-ons, Geometry/Shader node "
+            "groups, key studio capabilities and Python modules available inside Blender. Call once at "
+            "session start so you can use Geometry Nodes, installed add-ons and the full bpy API when "
+            "they are the right tool."
+        ),
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
         "name": "ping",
         "description": "Check that Blender is reachable; returns the bridge version, Blender version, open file and active scene.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -983,9 +994,9 @@ TOOL_MAP = {tool["name"]: tool for tool in TOOLS}
 
 # Optional idempotency/status id on every mutating tool. Read-only tools stay clean.
 _READ_ONLY_TOOLS = frozenset({
-    "ping", "get_scene_info", "get_viewport_screenshot", "list_checkpoints",
-    "get_request_history", "get_request_status", "render_multiview", "render_turntable",
-    "compare_renders", "validate_scene",
+    "ping", "get_scene_info", "get_blender_capabilities", "get_viewport_screenshot",
+    "list_checkpoints", "get_request_history", "get_request_status", "render_multiview",
+    "render_turntable", "compare_renders", "validate_scene",
 })
 for _tool in TOOLS:
     if _tool["name"] not in _READ_ONLY_TOOLS:
@@ -999,19 +1010,25 @@ for _tool in TOOLS:
         }
 
 INSTRUCTIONS = (
-    "You control a live Blender session through these tools. Start with get_scene_info to see what exists. "
-    "Prefer the high-level tools (create_primitive, modify_object, add_modifier, add_geo_nodes, "
-    "create_material, edit_material_nodes, apply_pbr_material, build_material, assign_material, scatter_objects, "
-    "optimize_mesh, create_collision_mesh, pack_uvs, create_camera, add_light, set_render_settings, "
-    "set_atmosphere, render_image, render_multiview, render_turntable, keyframe_object, compare_renders) "
-    "and use run_python for anything custom "
-    "(procedural meshes with bmesh, drivers, ...). "
+    "You control a live Blender session through these tools. Start with get_scene_info to see what exists "
+    "and get_blender_capabilities to learn the Blender version, installed add-ons, engines and devices. "
+    "You have the WHOLE Blender studio: high-level tools (create_primitive, modify_object, add_modifier, "
+    "add_geo_nodes, create_material, edit_material_nodes, apply_pbr_material, build_material, "
+    "assign_material, scatter_objects, optimize_mesh, create_collision_mesh, pack_uvs, create_camera, "
+    "add_light, set_render_settings, set_atmosphere, render_image, render_multiview, render_turntable, "
+    "keyframe_object, compare_renders), plus run_python with full bpy/bmesh/mathutils access for Geometry "
+    "Nodes, custom shader/compositor graphs, sculpt/remesh, rigging, simulation, VSE and installed "
+    "add-ons. Choose the right subsystem for the job; do not force everything through primitives. "
+    "Match fidelity to the request: 'highly detailed, realistic, photoreal, lifelike' locks photoreal "
+    "and forbids stylized/toy shortcuts — see shadevane://references/fidelity-and-realism and "
+    "shadevane://references/real-world-references; cite real references before modeling. "
     "For believable surfaces use PBR maps, not flat colours: vary roughness per pixel, keep metallic "
     "near 0 (dielectric) or 1 (conductor), use normal maps for micro-relief, AO/cavity for crevices, "
     "and true displacement for silhouette/height — see shadevane://references/pbr-materials. "
     "For complex builds: create_checkpoint before big edits, validate_scene to catch floating/clipping "
     "geometry, render_multiview(include_image=true) to inspect several angles (layout='sheet' gives one "
-    "contact-sheet image), compare_renders(before, after) to judge a fix, then fix what you see. "
+    "contact-sheet image) plus close-ups, compare_renders(before, after) to judge a fix, then fix what "
+    "you see. Never declare photoreal work done while it reads as a stylized 3D model. "
     "If a build goes wrong, restore_checkpoint(name=...) reopens the snapshot in the same session "
     "(a safety copy of the current scene is saved first); delete_objects and large scatter_objects "
     "accept auto_checkpoint=true for the same protection. "
@@ -1021,8 +1038,11 @@ INSTRUCTIONS = (
     "Relative file paths are written to the bridge's output folder; absolute paths are used as-is. "
     "Errors come back as tool results with isError=true - read them and adjust. "
     "Changes apply immediately to the open scene; use save_blend to persist when asked. "
-    "Reference guides are also available as MCP resources (shadevane://references/<name>) and "
-    "task templates as MCP prompts when your client supports them."
+    "Reference guides are MCP resources (shadevane://references/<name>); category skills "
+    "(skill_*), agent roles (agent_*) and task templates are MCP prompts when your client supports them. "
+    "For detailed builds use the production multi-agent workflow in "
+    "shadevane://references/multi-agent-workflow with a single-writer phase order and an independent "
+    "review-qa pass. Never download/install add-ons or change global preferences without user approval."
 )
 
 
@@ -1078,7 +1098,21 @@ def _read_text(path):
         return None
 
 
+def _strip_frontmatter(text):
+    """Remove YAML frontmatter (--- ... ---) from a SKILL.md / agent prompt."""
+    if not text.startswith("---"):
+        return text
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return text
+    for index in range(1, len(lines)):
+        if lines[index].strip() in ("---", "..."):
+            return "\n".join(lines[index + 1:]).lstrip("\n")
+    return text
+
+
 def _first_heading(text, fallback):
+    text = _strip_frontmatter(text)
     for line in text.splitlines():
         stripped = line.strip()
         if stripped.startswith("#"):
@@ -1089,7 +1123,7 @@ def _first_heading(text, fallback):
 def _first_summary(text):
     """First descriptive line after the heading, with markdown emphasis stripped."""
     started = False
-    for line in text.splitlines():
+    for line in _strip_frontmatter(text).splitlines():
         stripped = line.strip()
         if not started:
             if stripped.startswith("#"):
@@ -1122,8 +1156,20 @@ def _discover_references():
     return found
 
 
+def _prompt_name(stem, namespace=""):
+    """MCP prompt name: lowercase, hyphens -> underscores, optional namespace prefix."""
+    clean = stem[:-3] if stem.lower().endswith(".md") else stem
+    clean = clean.replace("-", "_").lower()
+    return f"{namespace}_{clean}" if namespace else clean
+
+
 def _discover_prompts():
-    """Ordered mapping {name: path} of prompt template markdown files found near the server."""
+    """Ordered mapping {name: path} of task templates, category skills and agent roles.
+
+    Templates live in prompts/ or templates/prompts/; category skills in skills/<category>/SKILL.md
+    (exposed as skill_<category>); agent roles in agents/<role>.md (exposed as agent_<role>).
+    One canonical markdown file per prompt — no duplicated content between repo and bundles.
+    """
     found = {}
     for root in _content_roots():
         for sub in (("prompts",), ("templates", "prompts")):
@@ -1138,6 +1184,25 @@ def _discover_prompts():
                 found.setdefault(entry[:-3], os.path.join(folder, entry))
             if entries:
                 break
+        skills = os.path.join(root, "skills")
+        if os.path.isdir(skills):
+            try:
+                for category in sorted(os.listdir(skills)):
+                    if category == "shadevane":  # Claude plugin's own SKILL.md wrapper, not a category skill
+                        continue
+                    skill_md = os.path.join(skills, category, "SKILL.md")
+                    if os.path.isfile(skill_md):
+                        found.setdefault(_prompt_name(category, "skill"), skill_md)
+            except OSError:
+                pass
+        agents = os.path.join(root, "agents")
+        if os.path.isdir(agents):
+            try:
+                for entry in sorted(os.listdir(agents)):
+                    if entry.lower().endswith(".md"):
+                        found.setdefault(_prompt_name(entry, "agent"), os.path.join(agents, entry))
+            except OSError:
+                pass
     return found
 
 
@@ -1181,6 +1246,7 @@ def _resources_read(uri):
 
 def _extract_prompt_body(text):
     """Return the ```text fenced block of a template if present, otherwise the whole document."""
+    text = _strip_frontmatter(text)
     lines = text.splitlines()
     for index, line in enumerate(lines):
         if line.strip().lower() in ("```text", "```txt", "```"):
@@ -1197,6 +1263,7 @@ def _extract_prompt_body(text):
 
 def _prompt_parts(text, fallback_name):
     """Split a prompt template into (title, use_when, prompt_body)."""
+    text = _strip_frontmatter(text)
     title = _first_heading(text, fallback_name)
     use_when = ""
     for line in text.splitlines():

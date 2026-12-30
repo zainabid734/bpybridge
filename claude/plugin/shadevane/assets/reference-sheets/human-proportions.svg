@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 720" width="900" height="720">
+  <title>Shadevane — Human proportion canon (8 heads)</title>
+  <desc>Original schematic guide: adult humanoid 8-head canon with anatomical landmarks, not a substitute for photographic references.</desc>
+  <rect width="900" height="720" fill="#fbf8f3"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#1d2430">
+    <text x="36" y="44" font-size="24" font-weight="700">Human proportions — 8-head adult canon</text>
+    <text x="36" y="68" font-size="13" fill="#5b6472">Original Shadevane schematic · metres, Z up · schematic guide only; cite real photographic/anatomical references for photoreal work</text>
+    <line x1="36" y1="82" x2="864" y2="82" stroke="#e8630a" stroke-width="2"/>
+
+    <!-- 8-head grid -->
+    <g stroke="#d9d2c5" stroke-width="1">
+      <line x1="250" y1="110" x2="650" y2="110"/>
+      <line x1="250" y1="170" x2="650" y2="170"/>
+      <line x1="250" y1="230" x2="650" y2="230"/>
+      <line x1="250" y1="290" x2="650" y2="290"/>
+      <line x1="250" y1="350" x2="650" y2="350"/>
+      <line x1="250" y1="410" x2="650" y2="410"/>
+      <line x1="250" y1="470" x2="650" y2="470"/>
+      <line x1="250" y1="530" x2="650" y2="530"/>
+      <line x1="250" y1="590" x2="650" y2="590"/>
+    </g>
+    <g font-size="11" fill="#8b8376">
+      <text x="205" y="142">1 · head</text>
+      <text x="205" y="202">2 · neck/chest</text>
+      <text x="205" y="262">3 · ribcage</text>
+      <text x="205" y="322">4 · waist/hip</text>
+      <text x="205" y="382">5 · pelvis/thigh</text>
+      <text x="205" y="442">6 · mid-thigh</text>
+      <text x="205" y="502">7 · knee/calf</text>
+      <text x="205" y="562">8 · ankle/foot</text>
+    </g>
+
+    <!-- simplified figure silhouette -->
+    <g fill="none" stroke="#1d2430" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+      <ellipse cx="450" cy="140" rx="30" ry="36"/>
+      <path d="M437 176 L437 190 L463 190 L463 176"/>
+      <path d="M412 194 Q450 186 488 194 L510 208 L520 290 L504 294 L492 236 L486 316 Q450 326 414 316 L408 236 L396 294 L380 290 L390 208 Z"/>
+      <path d="M414 316 Q406 360 418 410 L424 470 L428 560 L418 582 L448 582 L452 470 L456 582 L486 582 L476 470 L482 410 Q494 360 486 316"/>
+      <path d="M418 582 L408 590 L448 590 M452 582 L452 590 L492 590"/>
+    </g>
+
+    <!-- landmark lines -->
+    <g stroke="#e8630a" stroke-width="1.5" stroke-dasharray="5 4">
+      <line x1="250" y1="140" x2="650" y2="140"/>
+      <line x1="250" y1="230" x2="650" y2="230"/>
+      <line x1="250" y1="290" x2="650" y2="290"/>
+      <line x1="250" y1="350" x2="650" y2="350"/>
+      <line x1="250" y1="470" x2="650" y2="470"/>
+    </g>
+    <g font-size="12" font-weight="600" fill="#c25100">
+      <text x="660" y="144">eye line ≈ 50% of head</text>
+      <text x="660" y="234">shoulder ≈ 2 head widths</text>
+      <text x="660" y="294">elbow ≈ natural waist</text>
+      <text x="660" y="354">wrist ≈ crotch</text>
+      <text x="660" y="474">knee ≈ half leg length</text>
+    </g>
+
+    <!-- measurement bracket -->
+    <g stroke="#2f6f5e" stroke-width="1.4">
+      <line x1="330" y1="110" x2="330" y2="590"/>
+      <line x1="322" y1="110" x2="338" y2="110"/>
+      <line x1="322" y1="590" x2="338" y2="590"/>
+    </g>
+    <text x="296" y="356" font-size="12" font-weight="700" fill="#2f6f5e" transform="rotate(-90 296 356)">≈ 7.5–8 heads (1.7–1.85 m)</text>
+
+    <!-- checklist -->
+    <rect x="36" y="620" width="828" height="76" rx="8" fill="#fff4e8" stroke="#f0c9a4"/>
+    <text x="52" y="644" font-size="13" font-weight="700" fill="#a64500">Photoreal checks</text>
+    <text x="52" y="665" font-size="12">Asymmetric weight shift · clavicles, scapula, ribcage and pelvis readable · hands with 5 distinct fingers</text>
+    <text x="52" y="684" font-size="12">Never leave a symmetric T-pose or primitive-stacked mannequin as a final photoreal asset.</text>
+  </g>
+</svg>

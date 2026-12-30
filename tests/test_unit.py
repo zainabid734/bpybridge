@@ -120,7 +120,7 @@ class McpProtocolTests(unittest.TestCase):
 
     def test_resources_and_prompts(self):
         resources = SERVER.dispatch({"jsonrpc": "2.0", "id": 1, "method": "resources/list"})["result"]["resources"]
-        self.assertEqual(len(resources), 9)
+        self.assertEqual(len(resources), 16)
         self.assertTrue(all(r["uri"].startswith("shadevane://references/") for r in resources))
         read = SERVER.dispatch({"jsonrpc": "2.0", "id": 2, "method": "resources/read",
                                 "params": {"uri": resources[0]["uri"]}})["result"]
@@ -130,10 +130,16 @@ class McpProtocolTests(unittest.TestCase):
         self.assertTrue(any("{name}" in t["uriTemplate"] for t in templates))
 
         prompts = SERVER.dispatch({"jsonrpc": "2.0", "id": 4, "method": "prompts/list"})["result"]["prompts"]
-        self.assertEqual(len(prompts), 7)
+        self.assertEqual(len(prompts), 21)
+        names = {p["name"] for p in prompts}
+        self.assertTrue(any(n.startswith("skill_") for n in names))
+        self.assertTrue(any(n.startswith("agent_") for n in names))
         got = SERVER.dispatch({"jsonrpc": "2.0", "id": 5, "method": "prompts/get",
                                "params": {"name": prompts[0]["name"]}})["result"]
         self.assertTrue(got["messages"])
+        skill = SERVER.dispatch({"jsonrpc": "2.0", "id": 8, "method": "prompts/get",
+                                 "params": {"name": "skill_characters"}})["result"]
+        self.assertIn("fidelity=photoreal", skill["messages"][0]["content"]["text"])
 
         bad_res = SERVER.dispatch({"jsonrpc": "2.0", "id": 6, "method": "resources/read",
                                    "params": {"uri": "shadevane://references/missing"}})
@@ -403,27 +409,42 @@ class BundleTests(unittest.TestCase):
         canonical = _norm((ROOT / "mcp_server" / "shadevane_mcp_server.py").read_bytes())
         refs = sorted(p.name for p in (ROOT / "references").glob("*.md"))
         prompts = sorted(p.name for p in (ROOT / "templates" / "prompts").glob("*.md"))
-        self.assertEqual(len(refs), 9)
+        skills = sorted(p.relative_to(ROOT / "skills").as_posix() for p in (ROOT / "skills").glob("*/SKILL.md"))
+        agents = sorted(p.name.lower() for p in (ROOT / "agents").glob("*.md"))
+        sheets = sorted(p.name for p in (ROOT / "assets" / "reference-sheets").glob("*.svg"))
+        self.assertEqual(len(refs), 16)
         self.assertEqual(len(prompts), 7)
+        self.assertEqual(len(skills), 8)
+        self.assertEqual(len(agents), 6)
+        self.assertEqual(len(sheets), 4)
 
         bundles = {
             "dist/shadevane-skill.zip": (
                 "shadevane/scripts/shadevane_mcp_server.py",
                 "shadevane/references/",
                 "shadevane/prompts/",
+                "shadevane/skills/",
+                "shadevane/agents/",
+                "shadevane/assets/reference-sheets/",
             ),
             "dist/shadevane-claude-code-plugin.zip": (
                 "shadevane-plugin/shadevane/server/shadevane_mcp_server.py",
                 "shadevane-plugin/shadevane/skills/shadevane/references/",
                 "shadevane-plugin/shadevane/skills/shadevane/prompts/",
+                "shadevane-plugin/shadevane/skills/shadevane/skills/",
+                "shadevane-plugin/shadevane/skills/shadevane/agents/",
+                "shadevane-plugin/shadevane/skills/shadevane/assets/reference-sheets/",
             ),
             "dist/shadevane.mcpb": (
                 "server/shadevane_mcp_server.py",
                 "references/",
                 "prompts/",
+                "skills/",
+                "agents/",
+                "assets/reference-sheets/",
             ),
         }
-        for rel, (server_path, ref_prefix, prompt_prefix) in bundles.items():
+        for rel, (server_path, ref_prefix, prompt_prefix, skill_prefix, agent_prefix, sheet_prefix) in bundles.items():
             zf = zipfile.ZipFile(ROOT / rel)
             names = zf.namelist()
             self.assertEqual(_norm(zf.read(server_path)), canonical, f"{rel}: stale server copy")
@@ -435,11 +456,100 @@ class BundleTests(unittest.TestCase):
                 sorted(n[len(prompt_prefix):] for n in names if n.startswith(prompt_prefix) and n.endswith(".md")),
                 prompts, f"{rel}: prompt templates mismatch",
             )
+            self.assertEqual(
+                sorted(n[len(skill_prefix):] for n in names
+                       if n.startswith(skill_prefix) and n.endswith("SKILL.md")),
+                skills, f"{rel}: category skills mismatch",
+            )
+            self.assertEqual(
+                sorted(n[len(agent_prefix):].lower() for n in names
+                       if n.startswith(agent_prefix) and n.endswith(".md")),
+                agents, f"{rel}: agent roles mismatch",
+            )
+            self.assertEqual(
+                sorted(n[len(sheet_prefix):] for n in names if n.startswith(sheet_prefix) and n.endswith(".svg")),
+                sheets, f"{rel}: reference sheets mismatch",
+            )
 
         manifest = json.loads((ROOT / "claude" / "mcpb" / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual([t["name"] for t in manifest["tools"]], [t["name"] for t in SERVER.TOOLS])
         self.assertEqual(json.loads(_norm(zipfile.ZipFile(ROOT / "dist" / "shadevane.mcpb").read("manifest.json"))),
                          json.loads(_norm((ROOT / "claude" / "mcpb" / "manifest.json").read_bytes())))
+
+        # Version consistency across add-on, bridge, MCP server and manifests.
+        self.assertEqual(SERVER.SERVER_VERSION, "0.7.0")
+        self.assertEqual(json.loads((ROOT / "claude" / "mcpb" / "manifest.json").read_text(encoding="utf-8"))["version"], "0.7.0")
+        self.assertIn("0.7.0", (ROOT / "blender_addon" / "shadevane" / "bridge.py").read_text(encoding="utf-8"))
+
+
+class SkillsAgentsContractTests(unittest.TestCase):
+    """Contract tests for 0.7.0 category skills, agent roles and reference sheets."""
+
+    EXPECTED_SKILLS = {
+        "characters", "animals-creatures", "environments-scenes", "architecture",
+        "props-hard-surface", "vehicles", "nature-foliage", "animation-cinematics",
+    }
+    EXPECTED_AGENTS = {
+        "orchestrator", "reference-researcher", "modeler", "lookdev-artist",
+        "animation-delivery", "review-qa",
+    }
+
+    def test_skills_frontmatter_and_required_sections(self):
+        found = set()
+        for path in sorted((ROOT / "skills").glob("*/SKILL.md")):
+            category = path.parent.name
+            found.add(category)
+            text = path.read_text(encoding="utf-8")
+            self.assertTrue(text.startswith("---\n"), f"{category}: missing YAML frontmatter")
+            self.assertIn("\nname: shadevane-skill-", text[:200], f"{category}: missing name")
+            self.assertIn("\ndescription: ", text[:400], f"{category}: missing description")
+            self.assertIn("**Use when:**", text, f"{category}: missing use_when")
+            self.assertIn("fidelity=photoreal", text, f"{category}: missing fidelity contract")
+            for required in ("References", "Full-studio freedom", "Review gate"):
+                self.assertIn(required, text, f"{category}: missing section '{required}'")
+            self.assertIn("fidelity-and-realism", text, f"{category}: missing realism reference")
+            self.assertNotIn("```text", text, f"{category}: fenced block would truncate prompts/get body")
+        self.assertEqual(found, self.EXPECTED_SKILLS)
+
+    def test_agent_roles_frontmatter_and_single_writer(self):
+        found = set()
+        for path in sorted((ROOT / "agents").glob("*.md")):
+            role = path.stem
+            found.add(role)
+            text = path.read_text(encoding="utf-8")
+            self.assertTrue(text.startswith("---\n"), f"{role}: missing frontmatter")
+            self.assertIn("name: shadevane-agent-", text[:200], f"{role}: missing name")
+            self.assertIn("description: ", text[:400], f"{role}: missing description")
+            self.assertIn("**Use when:**", text, f"{role}: missing use_when")
+            self.assertIn(".shadevane/brief.md", text, f"{role}: missing shared brief")
+            self.assertNotIn("```text", text, f"{role}: fenced block would truncate prompts/get body")
+        self.assertEqual(found, self.EXPECTED_AGENTS)
+        reviewer = (ROOT / "agents" / "review-qa.md").read_text(encoding="utf-8")
+        self.assertIn("FAIL", reviewer)
+        self.assertIn("PASS", reviewer)
+        self.assertIn("only agent", reviewer)
+
+    def test_reference_sheets_and_style_presets(self):
+        import xml.etree.ElementTree as ET
+        sheets = sorted((ROOT / "assets" / "reference-sheets").glob("*.svg"))
+        self.assertEqual(len(sheets), 4)
+        for sheet in sheets:
+            root = ET.parse(sheet).getroot()
+            self.assertTrue(root.tag.endswith("svg"), sheet.name)
+            self.assertIn("viewBox", root.attrib, sheet.name)
+        styles = (ROOT / "references" / "style-presets.md").read_text(encoding="utf-8")
+        for preset in ("photoreal", "lowpoly-stylized", "soft-toy", "cel-toon",
+                       "clay-maquette", "cyberpunk-neon", "isometric-diorama", "painterly"):
+            self.assertIn(preset, styles, f"missing style preset {preset}")
+
+    def test_all_mcp_prompts_resolve_to_nonempty_bodies(self):
+        prompts = SERVER.dispatch({"jsonrpc": "2.0", "id": 1, "method": "prompts/list"})["result"]["prompts"]
+        for prompt in prompts:
+            got = SERVER.dispatch({"jsonrpc": "2.0", "id": 2, "method": "prompts/get",
+                                   "params": {"name": prompt["name"]}})["result"]
+            body = got["messages"][0]["content"]["text"]
+            self.assertTrue(len(body) > 100, f"{prompt['name']}: suspiciously short body")
+            self.assertFalse(body.lstrip().startswith("---"), f"{prompt['name']}: frontmatter leaked")
 
 
 if __name__ == "__main__":

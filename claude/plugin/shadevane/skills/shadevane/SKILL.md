@@ -23,7 +23,7 @@ this `SKILL.md`):
 
 ```bash
 python scripts/shadevane_cli.py check            # connection + scene summary
-python scripts/shadevane_cli.py tools            # list the 37 tools
+python scripts/shadevane_cli.py tools            # list the 38 tools
 python scripts/shadevane_cli.py schema <tool>    # full parameter schema
 python scripts/shadevane_cli.py scene --detail summary
 python scripts/shadevane_cli.py call <tool> '{"json": "args"}'
@@ -170,7 +170,7 @@ exported/saved files are (full paths), and anything you noticed but didn't touch
 
 Read these when you need exact parameters or recipes (they sit next to this `SKILL.md`):
 
-- `references/tool-cookbook.md` — copy-paste JSON arguments for all 37 tools
+- `references/tool-cookbook.md` — copy-paste JSON arguments for all 38 tools
 - `references/advanced-tools.md` — validate_scene, scatter_objects, build_material, set_atmosphere recipes
 - `references/visual-inspection.md` — multi-angle feedback loop, defect checklist, multiview recipes
 - `references/environment-composition.md` — spatial planning, layers, scale anchors, room/street/vegetation recipes
@@ -179,8 +179,18 @@ Read these when you need exact parameters or recipes (they sit next to this `SKI
 - `references/blender-compatibility.md` — Blender 3.6 → 5.x, headless limits, discovery/env vars
 - `references/asset-libraries.md` — CC0 reference sources (Poly Haven, ambientCG, Kenney), Sketchfab links, license rules; propose before downloading
 - `references/pbr-materials.md` — PBR vocabulary, colour-space rules, real-world roughness/metallic values, normal vs bump vs displacement
+- `references/fidelity-and-realism.md` — fidelity router, anti-stylization guardrails, per-category photoreal checklists, close-up inspection gate
+- `references/style-presets.md` — 8 style presets as a parameter
+- `references/real-world-references.md` — curated CC0/open image, anatomy and video references, license rules
+- `references/full-blender-studio.md` — subsystem selection matrix for Geometry Nodes, shader/compositor, sculpt, rigging, physics, VSE
+- `references/geometry-nodes-cookbook.md` — reusable graphs and safe `run_python` node-tree construction
+- `references/addons-and-plugins.md` — discovering and using installed Blender add-ons, headless caveats
+- `references/multi-agent-workflow.md` — 6 agent roles, single-writer phases, `.shadevane/brief.md`, independent reviewer
+- `skills/` — 8 category skills (`characters`, `animals-creatures`, `environments-scenes`, `architecture`, `props-hard-surface`, `vehicles`, `nature-foliage`, `animation-cinematics`)
+- `agents/` — 6 production workflow role prompts (`orchestrator`, `reference-researcher`, `modeler`, `lookdev-artist`, `animation-delivery`, `review-qa`)
+- `assets/reference-sheets/` — 4 original offline SVG anatomy and PBR charts
 
-The same guides are also exposed over MCP as resources (`shadevane://references/<name>`) and the task
-templates as MCP prompts (`product-shot`, `environment-scene`, `turntable-animation`, …) when your
-client supports resources/prompts. Copy-paste task prompts also live in `prompts/` next to this file
+The same guides are also exposed over MCP as resources (`shadevane://references/<name>`), and the
+7 task templates, 8 `skill_*` category skills and 6 `agent_*` roles as MCP prompts when your client
+supports resources/prompts. Copy-paste task prompts also live in `prompts/` next to this file
 (or `templates/prompts/` in the repository), plus a drop-in `AGENTS.md` rules template in `templates/`.

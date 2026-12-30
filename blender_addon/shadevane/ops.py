@@ -12,6 +12,7 @@ import base64
 import collections
 import contextlib
 import difflib
+import importlib.util
 import io
 import json
 import math
@@ -555,6 +556,84 @@ def op_get_scene_info(detail="summary", max_objects=200):
         "unit_system": scene.unit_settings.system,
         "unit_scale": round(float(scene.unit_settings.scale_length), 4),
         "render": _render_settings(scene),
+    }
+
+
+@handler("get_blender_capabilities")
+def op_get_blender_capabilities():
+    """Report the Blender studio: version, engines, devices, add-ons, nodes and Python modules."""
+    scene = _scene()
+    try:
+        engines = [e.identifier for e in scene.render.bl_rna.properties["engine"].enum_items]
+    except Exception:  # noqa: BLE001
+        engines = [scene.render.engine]
+    # Add-ons such as Cycles register engines dynamically; static enum_items misses them.
+    for cls in getattr(bpy.types.RenderEngine, "__subclasses__", lambda: ())():
+        ident = getattr(cls, "bl_idname", None)
+        if ident and ident not in engines:
+            engines.append(ident)
+    if not engines:
+        engines = [scene.render.engine]
+
+    addons = []
+    for addon in bpy.context.preferences.addons:
+        entry = {"module": getattr(addon, "module", None), "name": None, "version": None}
+        try:
+            bl_info = getattr(addon, "bl_info", None)
+            if not bl_info and entry["module"]:
+                bl_info = getattr(importlib.import_module(entry["module"]), "bl_info", None)
+            if isinstance(bl_info, dict):
+                entry["name"] = bl_info.get("name")
+                ver = bl_info.get("version")
+                if ver:
+                    entry["version"] = ".".join(str(v) for v in ver)
+        except Exception:  # noqa: BLE001
+            pass
+        addons.append(entry)
+
+    cycles = {"compute_device_type": None, "types": [], "devices": []}
+    try:
+        cp = bpy.context.preferences.addons.get("cycles")
+        if cp is not None and getattr(cp, "preferences", None) is not None:
+            cprefs = cp.preferences
+            cycles["compute_device_type"] = getattr(cprefs, "compute_device_type", None)
+            devs = list(getattr(cprefs, "devices", []) or [])
+            cycles["types"] = sorted({str(d.type) for d in devs})
+            cycles["devices"] = [
+                {"name": getattr(d, "name", ""), "type": str(d.type), "use": bool(getattr(d, "use", False))}
+                for d in devs
+            ]
+    except Exception:  # noqa: BLE001
+        pass
+
+    modules = {}
+    for name in ("numpy", "PIL", "scipy", "requests"):
+        try:
+            modules[name] = importlib.util.find_spec(name) is not None
+        except Exception:  # noqa: BLE001
+            modules[name] = False
+
+    prefs = get_prefs()
+    scene_has_nodes = hasattr(scene, "use_nodes") or hasattr(scene, "compositing_node_group")
+    return {
+        "blender_version": bpy.app.version_string,
+        "blender_version_tuple": list(bpy.app.version),
+        "background": bool(bpy.app.background),
+        "render_engines": engines,
+        "active_engine": scene.render.engine,
+        "cycles": cycles,
+        "enabled_addons": addons,
+        "node_groups": [ng.name for ng in bpy.data.node_groups],
+        "capabilities": {
+            "geometry_nodes": hasattr(bpy.types, "GeometryNodeTree"),
+            "shader_nodes": hasattr(bpy.types, "ShaderNodeTree"),
+            "compositor": bool(scene_has_nodes),
+            "grease_pencil": hasattr(bpy.types, "GreasePencil") or hasattr(bpy.types, "GreasePencilv3"),
+            "video_output": hasattr(scene.render, "ffmpeg") or hasattr(bpy.types, "FFmpegSettings"),
+            "run_python": bool(prefs is not None and prefs.allow_python),
+        },
+        "python_modules": modules,
+        "bridge_version": bridge.VERSION,
     }
 
 

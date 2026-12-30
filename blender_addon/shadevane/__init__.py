@@ -8,7 +8,7 @@ run on Blender's main thread via a persistent timer.
 bl_info = {
     "name": "Shadevane",
     "author": "Zain + WorkBuddy",
-    "version": (0, 6, 0),
+    "version": (0, 7, 0),
     "blender": (3, 6, 0),
     "location": "3D Viewport > Sidebar (N) > Shadevane",
     "description": "Drive Blender from AI agents (Claude, Codex, Cursor, Antigravity, ...) through the bundled MCP server",

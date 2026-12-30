@@ -257,9 +257,10 @@ def main(argv=None):
         assert "tools" in caps and "resources" in caps and "prompts" in caps, caps
         res = mcp.request("resources/list")["result"]["resources"]
         uris = [r["uri"] for r in res]
-        assert len(res) == 9, f"expected 9 resources, got {len(res)}: {uris}"
+        assert len(res) == 16, f"expected 16 resources, got {len(res)}: {uris}"
         assert all(u.startswith("shadevane://references/") for u in uris), uris
         assert "shadevane://references/asset-libraries" in uris, uris
+        assert "shadevane://references/fidelity-and-realism" in uris, uris
         assert all(r["mimeType"] == "text/markdown" and r.get("title") and r.get("description") for r in res), res[:2]
         data = mcp.request("resources/read", {"uri": "shadevane://references/tool-cookbook"})["result"]
         text = data["contents"][0]["text"]
@@ -271,15 +272,20 @@ def main(argv=None):
         assert any(t["uriTemplate"] == "shadevane://references/{name}" for t in tpl), tpl
         err = mcp.request("resources/read", {"uri": "shadevane://references/does-not-exist"})
         assert err["error"]["code"] == -32002, err
-        return f"9 resources; tool-cookbook read ({len(text)} chars); asset-libraries; template; -32002 on unknown"
+        return f"16 resources; tool-cookbook read ({len(text)} chars); asset-libraries; template; -32002 on unknown"
 
-    check("MCP resources expose the 9 reference guides", t_resources)
+    check("MCP resources expose the 16 reference guides", t_resources)
 
     def t_prompts():
         prompts = mcp.request("prompts/list")["result"]["prompts"]
         names = {p["name"] for p in prompts}
-        assert len(prompts) == 7, f"expected 7 prompts, got {len(prompts)}: {sorted(names)}"
+        assert len(prompts) == 21, f"expected 21 prompts, got {len(prompts)}: {sorted(names)}"
         assert {"product-shot", "turntable-animation", "environment-scene"} <= names, sorted(names)
+        assert {"skill_characters", "skill_animals_creatures", "skill_environments_scenes",
+                "agent_orchestrator", "agent_review_qa"} <= names, sorted(names)
+        skill = mcp.request("prompts/get", {"name": "skill_characters"})["result"]
+        assert "fidelity=photoreal" in skill["messages"][0]["content"]["text"], "skill body missing"
+        assert "---" not in skill["messages"][0]["content"]["text"][:40], "frontmatter leaked"
         assert all(p.get("title") and p.get("description") and isinstance(p.get("arguments"), list) for p in prompts), prompts[:2]
         got = mcp.request("prompts/get", {"name": "product-shot"})["result"]
         msg = got["messages"][0]
@@ -291,9 +297,9 @@ def main(argv=None):
         assert with_details["messages"][0]["content"]["text"].endswith("Additional context from the user:\nmake the sphere blue"), with_details
         err = mcp.request("prompts/get", {"name": "no-such-prompt"})
         assert err["error"]["code"] == -32602, err
-        return f"7 prompts; product-shot body {len(text)} chars; details appended; -32602 on unknown"
+        return f"21 prompts; product-shot body {len(text)} chars; details appended; -32602 on unknown"
 
-    check("MCP prompts expose the 7 task templates", t_prompts)
+    check("MCP prompts expose 7 task templates, 8 skills and 6 agent roles", t_prompts)
 
     def t_ping():
         data = jdata(tool("ping"))
@@ -301,6 +307,20 @@ def main(argv=None):
         return f"Blender {data['blender_version']}"
 
     check("ping reaches Blender", t_ping)
+
+    def t_capabilities():
+        data = jdata(tool("get_blender_capabilities"))
+        assert data.get("blender_version"), data
+        assert isinstance(data.get("render_engines"), list) and "CYCLES" in data["render_engines"], data
+        assert isinstance(data.get("enabled_addons"), list), data
+        assert isinstance(data.get("cycles"), dict) and isinstance(data.get("node_groups"), list), data
+        caps = data.get("capabilities", {})
+        assert caps.get("geometry_nodes") is True and caps.get("run_python") is True, caps
+        assert isinstance(data.get("python_modules"), dict), data
+        assert data.get("bridge_version"), data
+        return f"Blender {data['blender_version']}, {len(data['enabled_addons'])} add-ons, {len(data['render_engines'])} engines"
+
+    check("get_blender_capabilities reports the Blender studio", t_capabilities)
 
     # ---- scene inspection -------------------------------------------------
     def t_scene_info():
@@ -813,15 +833,16 @@ def main(argv=None):
     # ---- request IDs, idempotency and status -------------------------------
     def t_request_id_schema():
         res = mcp.request("tools/list")["result"]["tools"]
-        assert len(res) == 37, f"expected 37 tools, got {len(res)}"
+        assert len(res) == 38, f"expected 38 tools, got {len(res)}"
         by = {t["name"]: t for t in res}
         for mutating in ("create_primitive", "delete_objects", "run_python", "render_image",
                          "add_geo_nodes", "edit_material_nodes", "apply_pbr_material", "get_request_status"):
             assert "request_id" in by[mutating]["inputSchema"]["properties"], mutating
-        for ro in ("get_scene_info", "ping", "list_checkpoints", "get_request_history",
-                   "render_multiview", "render_turntable", "compare_renders", "validate_scene"):
+        for ro in ("get_scene_info", "get_blender_capabilities", "ping", "list_checkpoints",
+                   "get_request_history", "render_multiview", "render_turntable",
+                   "compare_renders", "validate_scene"):
             assert "request_id" not in by[ro]["inputSchema"]["properties"], ro
-        return "37 tools; request_id on mutating tools only"
+        return "38 tools; request_id on mutating tools only"
 
     check("request_id is exposed on mutating tools only", t_request_id_schema)
 

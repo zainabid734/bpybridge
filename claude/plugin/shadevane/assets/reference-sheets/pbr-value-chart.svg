@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620" width="900" height="620">
+  <title>Shadevane — PBR value and colour-space chart</title>
+  <desc>Original schematic guide: roughness ranges for common materials, metallic 0/1 rule, colour-space rules and map stack.</desc>
+  <rect width="900" height="620" fill="#fbf8f3"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#1d2430">
+    <text x="36" y="44" font-size="24" font-weight="700">PBR value &amp; colour-space chart</text>
+    <text x="36" y="68" font-size="13" fill="#5b6472">Original Shadevane schematic · read references/pbr-materials.md for shader recipes</text>
+    <line x1="36" y1="82" x2="864" y2="82" stroke="#e8630a" stroke-width="2"/>
+
+    <!-- Roughness scale -->
+    <text x="36" y="118" font-size="15" font-weight="700">ROUGHNESS RANGES (0 = mirror · 1 = fully diffuse)</text>
+    <defs>
+      <linearGradient id="rough" x1="0" x2="1">
+        <stop offset="0" stop-color="#16324f"/>
+        <stop offset="0.35" stop-color="#3d7ea6"/>
+        <stop offset="0.7" stop-color="#e6a756"/>
+        <stop offset="1" stop-color="#d9d2c5"/>
+      </linearGradient>
+    </defs>
+    <rect x="230" y="136" width="600" height="28" rx="4" fill="url(#rough)" stroke="#b9b1a3"/>
+    <g font-size="11" fill="#5b6472">
+      <text x="230" y="180">0.0</text><text x="380" y="180">0.25</text>
+      <text x="530" y="180">0.50</text><text x="680" y="180">0.75</text><text x="810" y="180">1.0</text>
+    </g>
+    <g font-size="12">
+      <text x="36" y="216">Wet asphalt / glass</text><rect x="230" y="204" width="125" height="16" fill="#2f6f5e" opacity="0.85"/><text x="366" y="217" fill="#2f6f5e">0.05–0.25</text>
+      <text x="36" y="246">Polished metal / leather</text><rect x="230" y="234" width="125" height="16" fill="#2f6f5e" opacity="0.85"/><text x="366" y="247" fill="#2f6f5e">0.20–0.45</text>
+      <text x="36" y="276">Painted wood / skin</text><rect x="230" y="264" width="175" height="16" fill="#3d7ea6" opacity="0.85"/><text x="416" y="277" fill="#3d7ea6">0.35–0.65</text>
+      <text x="36" y="306">Fabric / plaster</text><rect x="230" y="294" width="210" height="16" fill="#e8630a" opacity="0.85"/><text x="451" y="307" fill="#c25100">0.65–0.90</text>
+      <text x="36" y="336">Clay / matte concrete</text><rect x="230" y="324" width="255" height="16" fill="#8b8376" opacity="0.85"/><text x="496" y="337" fill="#5b6472">0.75–0.95</text>
+    </g>
+
+    <!-- Rules -->
+    <rect x="36" y="366" width="400" height="218" rx="8" fill="#fff4e8" stroke="#f0c9a4"/>
+    <text x="52" y="392" font-size="14" font-weight="700" fill="#a64500">COLOUR SPACE</text>
+    <g font-size="12" fill="#1d2430">
+      <text x="52" y="418">sRGB: Base Color, Albedo, Emission</text>
+      <text x="52" y="442">Non-Color: Roughness, Metallic, Normal,</text>
+      <text x="68" y="460">AO, Height / Displacement, ARM / ORM</text>
+      <text x="52" y="492">Normal maps need UVs + Non-Color.</text>
+      <text x="52" y="514">Metallic: 0 for dielectrics, 1 for bare</text>
+      <text x="68" y="532">conductors; mask rust/paint transitions.</text>
+      <text x="52" y="562">Never use a single uniform roughness.</text>
+    </g>
+
+    <rect x="456" y="366" width="408" height="218" rx="8" fill="#eaf3f0" stroke="#bfd8d0"/>
+    <text x="472" y="392" font-size="14" font-weight="700" fill="#245c4e">MAP STACK ORDER</text>
+    <g font-size="12" fill="#1d2430">
+      <text x="472" y="420">1. Base Color (albedo, no baked lighting)</text>
+      <text x="472" y="444">2. Roughness (per-pixel variation)</text>
+      <text x="472" y="468">3. Metallic (0 / 1 + masks)</text>
+      <text x="472" y="492">4. Normal Map (micro-relief, tangent space)</text>
+      <text x="472" y="516">5. AO / Cavity (crevice darkening)</text>
+      <text x="472" y="540">6. Displacement (silhouette, needs SUBSURF)</text>
+      <text x="472" y="568">Skin: add Subsurface Scattering + pore bump.</text>
+    </g>
+  </g>
+</svg>

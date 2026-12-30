@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" width="900" height="560">
+  <title>Shadevane — Quadruped anatomy and limb types</title>
+  <desc>Original schematic guide: quadruped skeleton landmarks, scapula and pelvis, digitigrade vs plantigrade limbs.</desc>
+  <rect width="900" height="560" fill="#fbf8f3"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#1d2430">
+    <text x="36" y="44" font-size="24" font-weight="700">Quadruped anatomy &amp; limb types</text>
+    <text x="36" y="68" font-size="13" fill="#5b6472">Original Shadevane schematic · cite species-specific photographs and skeletal plates for photoreal work</text>
+    <line x1="36" y1="82" x2="864" y2="82" stroke="#e8630a" stroke-width="2"/>
+
+    <!-- Quadruped skeleton -->
+    <text x="60" y="116" font-size="15" font-weight="700">SKELETAL LANDMARKS (canid / equine archetype)</text>
+    <g fill="none" stroke="#1d2430" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- spine -->
+      <path d="M180 218 Q280 200 380 206 Q490 210 590 200 Q660 196 710 186"/>
+      <!-- skull + neck -->
+      <path d="M180 218 L136 190 L96 200 L92 224 L138 238 L180 232"/>
+      <circle cx="126" cy="208" r="5"/>
+      <!-- ribcage -->
+      <path d="M250 208 Q260 280 330 292 Q392 296 420 214"/>
+      <path d="M280 214 Q288 272 340 286 M320 212 Q326 272 368 286 M360 210 Q366 264 396 274"/>
+      <!-- pelvis -->
+      <path d="M570 200 Q600 250 650 246 Q664 224 650 198"/>
+      <!-- front leg -->
+      <path d="M270 220 L258 296 L282 350 L278 418 L262 436 L292 436"/>
+      <path d="M300 224 L310 298 L330 350 L336 418 L320 436 L350 436"/>
+      <!-- hind leg -->
+      <path d="M620 226 L600 294 L660 332 L636 406 L620 436 L650 436"/>
+      <path d="M650 222 L648 292 L700 330 L674 406 L660 436 L690 436"/>
+    </g>
+    <g stroke="#e8630a" stroke-width="1.4" stroke-dasharray="5 4">
+      <line x1="96" y1="436" x2="710" y2="436"/>
+      <line x1="180" y1="150" x2="180" y2="260"/>
+      <line x1="630" y1="150" x2="630" y2="260"/>
+    </g>
+    <g font-size="11" fill="#c25100">
+      <text x="120" y="166">skull / eye orbit</text>
+      <text x="236" y="170">scapula + shoulder</text>
+      <text x="560" y="170">pelvis + hip</text>
+      <text x="300" y="458">ground plane Z = 0 — paws/hooves contact here</text>
+    </g>
+
+    <!-- Limb comparison -->
+    <text x="60" y="492" font-size="15" font-weight="700">LIMB JOINT DIRECTION</text>
+    <g font-size="12" font-weight="600" fill="#2f6f5e">
+      <text x="60" y="518">PLANTIGRADE (human, bear): heel → metatarsal → toes all bear weight</text>
+      <text x="60" y="538">DIGITIGRADE (dog, cat, horse): ankle raised, weight on toes/hoof — check hock direction before modeling</text>
+    </g>
+    <g fill="none" stroke="#2f6f5e" stroke-width="2">
+      <path d="M690 482 L690 508 L716 508 L716 522 L742 522" stroke-dasharray="4 3"/>
+      <path d="M690 482 L708 506 L690 522 L716 522 L742 522"/>
+    </g>
+
+    <rect x="36" y="470" width="1" height="1"/>
+  </g>
+</svg>

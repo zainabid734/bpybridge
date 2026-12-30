@@ -71,14 +71,14 @@ To verify the connection at any time:
 
 ```bash
 python mcp_server/shadevane_mcp_server.py --check
-# [OK] Connected to Blender 4.0.2 via bridge 0.6.0
+# [OK] Connected to Blender 4.0.2 via bridge 0.7.0
 #      file: (unsaved) | scene: Scene | objects: 3 | engine: BLENDER_EEVEE
 ```
 
 <details>
 <summary>Manual add-on install, preferences & sidebar</summary>
 
-Build the zip with `python scripts/build_addon.py`, then in Blender go to **Edit → Preferences → Add-ons → Install…** and pick `dist/shadevane-0.6.0.zip`. Enable **Shadevane**. Blender 4.2+ may label it a "legacy add-on" — it works fine.
+Build the zip with `python scripts/build_addon.py`, then in Blender go to **Edit → Preferences → Add-ons → Install…** and pick `dist/shadevane-0.7.0.zip`. Enable **Shadevane**. Blender 4.2+ may label it a "legacy add-on" — it works fine.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -128,7 +128,7 @@ shuts down the bridge cleanly and removes its discovery file. In headless mode u
 
 **Yes — Shadevane.** It is an open-source MCP bridge that connects a live Blender window to
 **Codex**, **Cursor**, **Claude Desktop**, **Claude Code**, **Antigravity** and any other MCP client.
-It exposes 37 tools (scene inspection, primitives, procedural materials, scattering, modifiers,
+It exposes 38 tools (scene inspection, primitives, procedural materials, scattering, modifiers,
 cameras/lights, atmosphere presets, single and multi-angle rendering with inline images or contact
 sheets, before/after comparison images, turntable MP4 renders, keyframes, viewport screenshots,
 scene validation, checkpoints, in-session rollback & request history, export/import, save, `run_python`)
@@ -258,11 +258,12 @@ Sources: `claude/skill/shadevane/` (shared skill + CLI), `claude/plugin/` (marke
 
 ## Tools
 
-37 tools are exposed to the agent:
+38 tools are exposed to the agent:
 
 | Tool | What it does |
 |---|---|
 | `get_scene_info` | Objects (type, transform, dimensions, materials, modifiers), selection, collections, world, render settings; `detail="full"` adds mesh stats and light/camera data |
+| `get_blender_capabilities` | Blender version, headless mode, render engines, Cycles devices, enabled add-ons, node groups, studio capabilities and Python modules |
 | `run_python` | Run arbitrary Python on Blender's main thread (`bpy`, `bmesh`, `mathutils`); captures `print()` and `result` |
 | `create_primitive` | Cube, UV sphere, ico sphere, cylinder, cone, plane, torus, monkey — with transform, shape params, material, collection, smooth shading |
 | `modify_object` | Location, rotation (degrees), scale, rename, visibility, smooth shading |
@@ -305,7 +306,7 @@ Sources: `claude/skill/shadevane/` (shared skill + CLI), `claude/plugin/` (marke
 
 ## Prompt templates & agent references
 
-Shadevane ships **templates and references** that help agents use all 37 tools correctly and
+Shadevane ships **templates and references** that help agents use all 38 tools correctly and
 safely — plan before big builds, inspect visually from multiple angles, and checkpoint before
 risky edits:
 
@@ -313,7 +314,7 @@ risky edits:
 |---|---|
 | [`templates/AGENTS.md`](templates/AGENTS.md) | Drop-in rules file for Codex (`AGENTS.md`), Claude Code (`CLAUDE.md`), Cursor (`.cursorrules`), etc. |
 | [`templates/prompts/`](templates/prompts/) | 7 copy-paste task prompts: product shot, low-poly asset, safe scene edit, material/lighting study, turntable animation, export deliverable, **complete environment** |
-| [`references/tool-cookbook.md`](references/tool-cookbook.md) | Exact JSON arguments for all 37 tools |
+| [`references/tool-cookbook.md`](references/tool-cookbook.md) | Exact JSON arguments for all 38 tools |
 | [`references/advanced-tools.md`](references/advanced-tools.md) | Presets and recipes for validation, scatter, procedural materials and atmosphere |
 | [`references/visual-inspection.md`](references/visual-inspection.md) | Multi-angle feedback loop: cheap preview → LOOK → list defects → fix → re-preview |
 | [`references/environment-composition.md`](references/environment-composition.md) | Spatial planning, scale anchors, layered builds for rooms / streets / landscapes |
@@ -322,10 +323,34 @@ risky edits:
 | [`references/blender-compatibility.md`](references/blender-compatibility.md) | Blender 3.6 → 5.x, headless limits, discovery & env vars |
 | [`references/asset-libraries.md`](references/asset-libraries.md) | Pure-reference guide to CC0 assets (Poly Haven, ambientCG, Kenney, Quaternius) and Sketchfab links — licenses, API endpoints, approval-first workflow |
 | [`references/pbr-materials.md`](references/pbr-materials.md) | PBR vocabulary and real-world values: albedo, roughness maps, metallic, normal maps, AO/cavity, displacement, colour-space rules |
+| [`references/fidelity-and-realism.md`](references/fidelity-and-realism.md) | Fidelity router (`photoreal` / `stylized` / `lowpoly` / `toon`), anti-stylization guardrails, per-category photoreal checklists, close-up inspection gate |
+| [`references/style-presets.md`](references/style-presets.md) | 8 style presets as a parameter (realistic PBR, low-poly, soft-toy, cel-toon, clay, cyberpunk, isometric diorama, painterly) |
+| [`references/real-world-references.md`](references/real-world-references.md) | Curated CC0/open image, anatomy and video references, license rules, camera-background alignment |
+| [`references/full-blender-studio.md`](references/full-blender-studio.md) | Subsystem selection matrix: Geometry Nodes, shader/compositor graphs, sculpt/remesh, rigging, physics, VSE |
+| [`references/geometry-nodes-cookbook.md`](references/geometry-nodes-cookbook.md) | Reusable node-graph patterns and safe `run_python` node-tree construction |
+| [`references/addons-and-plugins.md`](references/addons-and-plugins.md) | Discovering and using installed Blender add-ons, headless caveats, approval-first installs |
+| [`references/multi-agent-workflow.md`](references/multi-agent-workflow.md) | `quick` vs `production` presets, single-writer phase order, `.shadevane/brief.md`, independent reviewer loop |
 
-The `references/` folder is bundled into the Claude skill zip, the Claude Code plugin and the
-`.mcpb` desktop extension, so agents can read the cookbook, visual-inspection loop and recipes
-directly when the skill is active.
+### Category skills, agent roles & offline reference sheets (0.7.0)
+
+**8 category skills** in [`skills/`](skills/) — `characters`, `animals-creatures`,
+`environments-scenes`, `architecture`, `props-hard-surface`, `vehicles`, `nature-foliage`,
+`animation-cinematics`. Each has YAML frontmatter, a mandatory fidelity router, real-reference
+requirements, full-studio tool freedom, a category-specific photoreal checklist and a review gate.
+Style is a parameter from `references/style-presets.md`, not one file per category × style.
+
+**6 agent roles** in [`agents/`](agents/) — `orchestrator`, `reference-researcher`, `modeler`,
+`lookdev-artist`, `animation-delivery`, `review-qa`. For detailed realistic builds, the `production`
+workflow splits work into single-writer phases around a shared `.shadevane/brief.md` and makes
+`review-qa` the only agent allowed to declare the job done (with its own renders and close-ups).
+Small tasks keep using the single-agent `quick` prompts.
+
+**4 original offline SVG reference sheets** in [`assets/reference-sheets/`](assets/reference-sheets/):
+human proportions, head & hands, quadruped anatomy and PBR value/colour-space chart. They ship
+inside the bundles for offline use alongside cited real-world photographic/anatomical references.
+
+The `references/`, `skills/`, `agents/` and `assets/` folders are bundled into the Claude skill zip,
+the Claude Code plugin and the `.mcpb` desktop extension, so agents can read them directly.
 
 **External asset references (no downloads):** [`references/asset-libraries.md`](references/asset-libraries.md)
 points agents at CC0 libraries — Poly Haven (HDRIs, PBR textures, glTF models), ambientCG, Kenney
@@ -334,12 +359,13 @@ automatically: agents propose candidates and licenses, you approve and download 
 `import_scene` or `run_python` as usual.
 
 **Served over MCP too:** any MCP client gets this content without installing the skill. The server
-exposes the 8 reference guides as resources (`shadevane://references/<name>`, e.g.
-`shadevane://references/tool-cookbook`) and the 7 task templates as MCP prompts (`product-shot`,
-`environment-scene`, `turntable-animation`, …; each takes an optional `details` argument) whenever
-the client supports resources/prompts. Content is discovered next to the server file
-(`references/`, `prompts/` or `templates/prompts/`, or `SHADEVANE_CONTENT_DIR`); if the files are
-missing, the server simply advertises `tools` only.
+exposes the 16 reference guides as resources (`shadevane://references/<name>`, e.g.
+`shadevane://references/tool-cookbook`) and 21 MCP prompts — 7 task templates (`product-shot`,
+`environment-scene`, `turntable-animation`, …), 8 `skill_*` category skills and 6 `agent_*` roles —
+each taking an optional `details` argument whenever the client supports resources/prompts. Content
+is discovered next to the server file (`references/`, `prompts/` or `templates/prompts/`,
+`skills/`, `agents/`, or `SHADEVANE_CONTENT_DIR`); if the files are missing, the server simply
+advertises `tools` only.
 
 ## Bridge protocol
 
@@ -405,9 +431,9 @@ shadevane/
 
 ```bash
 python -m unittest discover tests         # 19 Blender-free unit + contract tests
-python tests/e2e_test.py                  # 80 checks against real Blender (headless, isolated profile)
+python tests/e2e_test.py                  # 81 checks against real Blender (headless, isolated profile)
 python examples/demo_scene.py             # build the demo scene in your open Blender session
-python scripts/build_addon.py             # rebuild dist/shadevane-0.6.0.zip
+python scripts/build_addon.py             # rebuild dist/shadevane-0.7.0.zip
 python scripts/build_claude_bundles.py    # rebuild the Claude .mcpb / skill zip / plugin zip
 ```
 
@@ -416,7 +442,7 @@ tools/list, resources/prompts, error codes, stdio subprocess), `install_mcp.py` 
 (JSON/TOML idempotence, backups, dry-run), bundle contents, and a schema/handler contract test
 that parses `@handler` signatures in `ops.py` and fails if a `TOOLS` entry drifts.
 
-The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 37 tools, MCP resources (9) and prompts (7), Cycles render (single and multi-angle image blocks, a labelled contact sheet with one image block), a before/after comparison image, an MP4 turntable with state restoration, keyframe insert/interpolate/delete, glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints (auto-checkpoint, in-session restore, pre-restore safety copy), request ids / idempotency / status & history, scene validation, seeded scatter, procedural materials, Geometry Nodes & material recipes, atmosphere presets, `run_python` error paths, token rejection, malformed requests, and the headless bridge launcher (`--smoke`, `--check`).
+The end-to-end suite launches Blender with `--factory-startup` and a throw-away `BLENDER_USER_SCRIPTS` folder (your real setup is untouched), then drives the MCP server over stdio: handshake, all 38 tools, MCP resources (16) and prompts (21), `get_blender_capabilities`, Cycles render (single and multi-angle image blocks, a labelled contact sheet with one image block), a before/after comparison image, an MP4 turntable with state restoration, keyframe insert/interpolate/delete, glb/obj/fbx/stl export + import round-trip, `.blend` save, checkpoints (auto-checkpoint, in-session restore, pre-restore safety copy), request ids / idempotency / status & history, scene validation, seeded scatter, procedural materials, Geometry Nodes & material recipes, atmosphere presets, `run_python` error paths, token rejection, malformed requests, and the headless bridge launcher (`--smoke`, `--check`).
 
 **Adding a tool** takes three edits: a `@handler("name")` function in `ops.py`, a schema entry in `TOOLS` in `shadevane_mcp_server.py`, and a test step in `tests/e2e_test.py` — the contract test catches any schema/handler drift immediately.
 

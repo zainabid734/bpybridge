@@ -220,7 +220,7 @@ def build_timeline(cfg, orbit_frames):
     add_text(coll, "TitleSub", "Drive Blender with AI agents", tx + 1, 1, 96, 38, (0.08, 0.42), gold, 18, 12)
     add_text(coll, "TitleMeta", "33 MCP TOOLS  ·  LOCALHOST  ·  ZERO DEPENDENCIES", tx + 2, 1, 96, 22,
              (0.082, 0.29), soft, 20, 12)
-    add_text(coll, "TitleVer", "v0.6.0  ·  MIT LICENSE", tx + 3, 1, 96, 18, (0.082, 0.19), mint, 22, 12)
+    add_text(coll, "TitleVer", "v0.7.0  ·  MIT LICENSE", tx + 3, 1, 96, 18, (0.082, 0.19), mint, 22, 12)
 
     captions = [
         ("Cap1", "01  INSPECT & BUILD", "get_scene_info  →  create_primitive  →  add_modifier", 108, 132),
@@ -239,7 +239,7 @@ def build_timeline(cfg, orbit_frames):
              (0.08, 0.41), gold, 18, 22)
     add_text(coll, "OutroSub", "Works from Codex, Claude & Cursor — Blender GUI optional", tx + 2,
              720, 240, 22, (0.082, 0.29), soft, 20, 22)
-    add_text(coll, "OutroVer", "MIT  ·  v0.6.0  ·  Blender 3.6–5.0", tx + 3, 720, 240, 18,
+    add_text(coll, "OutroVer", "MIT  ·  v0.7.0  ·  Blender 3.6–5.0", tx + 3, 720, 240, 18,
              (0.082, 0.19), mint, 22, 22)
 
     if cfg.get("soundtrack"):
