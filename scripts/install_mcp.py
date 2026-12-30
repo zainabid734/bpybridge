@@ -66,8 +66,10 @@ def claude_desktop_config_path():
     data_root = local / "Claude-Data"
     migrated_dirs = []
     if data_root.is_dir():
+        # Newer MSIX builds name the profile "anthropicpbc.claude_<hash>" or "claude_<hash>".
         migrated_dirs = sorted(
-            (d for d in data_root.glob("claude_*") if d.is_dir()), key=lambda d: d.stat().st_mtime, reverse=True
+            (d for d in data_root.iterdir() if d.is_dir() and "claude" in d.name.lower()),
+            key=lambda d: d.stat().st_mtime, reverse=True,
         )
     for folder in migrated_dirs:  # newest first
         cfg = folder / "claude_desktop_config.json"

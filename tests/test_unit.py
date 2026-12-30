@@ -526,5 +526,24 @@ class SkillsAgentsContractTests(unittest.TestCase):
             self.assertFalse(body.lstrip().startswith("---"), f"{prompt['name']}: frontmatter leaked")
 
 
+class ClaudeDesktopDetectionTests(unittest.TestCase):
+    def test_detects_newer_msix_profile_folder(self):
+        import os
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            appdata = root / "Roaming"
+            local = root / "Local"
+            profile = local / "Claude-Data" / "anthropicpbc.claude_fnn82j28hfe8t"
+            profile.mkdir(parents=True)
+            expected = profile / "claude_desktop_config.json"
+            expected.write_text("{}\n", encoding="utf-8")
+            with mock.patch.object(INSTALL_MCP.os, "name", "nt"), \
+                 mock.patch.dict(os.environ, {"APPDATA": str(appdata), "LOCALAPPDATA": str(local)}):
+                self.assertEqual(INSTALL_MCP.claude_desktop_config_path(), expected)
+                self.assertTrue(INSTALL_MCP.is_installed("claude-desktop"))
+
+
 if __name__ == "__main__":
     unittest.main()
